@@ -103,15 +103,17 @@ func TestMediaSources(t *testing.T) {
 	}
 }
 
+// interruptedMediaCore 在第二块读取失败，或在首块等待取消，以覆盖上传退出交接。
 type interruptedMediaCore struct {
 	*recordingCore
 	entered chan struct{}
 	failure error
 }
 
+// ReadMedia 用 entered 通知测试已开始取件，等待取消或返回预设分块故障。
 func (c *interruptedMediaCore) ReadMedia(ctx context.Context, _ string, offset uint64, _ uint32) ([]byte, uint64, bool, error) {
 	if c.entered != nil {
-		close(c.entered)
+		close(c.entered) // 当前场景只读取这一文件，通知测试可以取消上传。
 		<-ctx.Done()
 		return nil, offset, false, ctx.Err()
 	}
@@ -134,7 +136,7 @@ func TestStreamingFailure(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			if cancelRead {
-				go func() { <-core.entered; cancel() }()
+				go func() { <-core.entered; cancel() }() // 确认进入取件后再取消，覆盖 pipe 退出路径。
 			}
 			result, safe := running.Send(ctx, "telegram:9", msg.Chain{msg.Image(msg.MediaSource{MediaRef: "token"}), msg.Text("after")})
 			if safe == nil || result.Status == msg.SendAccepted || len(result.PartResults) != 2 || result.PartResults[1].Status != msg.PartNotAttempted {
@@ -216,6 +218,7 @@ type instanceActionCaller struct {
 	ctx      context.Context
 }
 
+// CallAction 将公开动作函数桥接到已启动实例，保留原始结果及平台错误。
 func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sdk.SendOption) (json.RawMessage, error) {
 	raw, err := json.Marshal(params)
 	if err != nil {
@@ -488,6 +491,7 @@ func TestServiceEvents(t *testing.T) {
 	}
 }
 
+// TestDraftHelperCancellation 验证已取消的 context 直接结束输入状态与草稿助手。
 func TestDraftHelperCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

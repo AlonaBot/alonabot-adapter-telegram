@@ -1,8 +1,11 @@
 package telegram
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
@@ -13,43 +16,57 @@ const (
 	buttonsRule = "telegram.buttons_last"
 )
 
+//go:embed declarations/formats.json
+var formatsJSON []byte
+
+//go:embed declarations/combinations.json
+var combinationsJSON []byte
+
+// formatDeclaration 仅补充平台支持信息；基础 Schema 与例子由 SDK 生成。
+type formatDeclaration struct {
+	Name              string            `json:"name"`
+	Status            msg.SupportStatus `json:"status"`
+	Description       string            `json:"description"`        // 非空时替换 SDK 说明。
+	AppendDescription string            `json:"append_description"` // 保留前导空格，与 SDK 说明直接拼接。
+	Sources           []string          `json:"sources"`
+}
+
 func messageFormats() []msg.MessageFormat {
+	// 1. 每次解析平台补充，确保调用者修改声明时不会影响下一次装配。
+	var declarations []formatDeclaration
+	if err := json.Unmarshal(formatsJSON, &declarations); err != nil {
+		panic(fmt.Errorf("decode declarations/formats.json: %w", err))
+	}
+	// 2. SDK 继续拥有标准格式、Schema 和例子，Go 常量提供运行时共用限额。
 	formats := msg.StandardFormats()
 	for index := range formats {
 		format := &formats[index]
 		format.Status = msg.SupportSupported
-		switch format.Name {
-		case "text", "markdown":
+		for _, declaration := range declarations {
+			if declaration.Name != format.Name {
+				continue
+			}
+			format.Status = declaration.Status
+			format.Sources = declaration.Sources
+			if declaration.Description != "" {
+				format.Description = declaration.Description
+			}
+			format.Description += strings.ReplaceAll(declaration.AppendDescription, "{max_caption_utf16}", strconv.Itoa(maxCaptionUTF16))
+		}
+		if format.Name == "text" || format.Name == "markdown" {
 			format.TextLimit = &msg.TextLimit{Max: maxTextUTF16, Unit: msg.TextUTF16CodeUnits}
-			format.Description += " Adjacent text and mentions share the text limit; explicit entities cannot be mixed with native MarkdownV2."
-		case "image", "video", "voice", "file":
-			format.Sources = []string{"https_url", "media_ref", "incoming", "inline_base64", "platform_file"}
-			format.Description += fmt.Sprintf(" Caption limit: %d UTF-16 code units.", maxCaptionUTF16)
-			if format.Name == "image" {
-				format.Description += " Trusted image/gif references and GIF8 inline bytes are sent as standalone animations; HTTPS image URLs pass directly to Telegram."
-			}
-			if format.Name == "file" {
-				format.Description += " Filename must not contain a path."
-			}
-		case "mention":
-			format.Description += " User ID must be decimal."
-		case "quote":
-			format.Description += " At most one quote; it applies to the first physical delivery."
-		case "forward":
-			format.Status = msg.SupportUnsupported
-			format.Description = "Telegram forward segments are unsupported."
-		case "buttons":
-			format.Description += " Labels are preserved in full and must be nonempty. At most one keyboard; it applies to the last physical delivery, which must be a single message."
 		}
 	}
 	return formats
 }
 
 func combinationRules() []msg.CombinationRule {
-	example := json.RawMessage(`{"parts":[{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"image","source":{"https_url":"https://example.com/second.jpg"}},{"type":"text","text":"Choose an option"},{"type":"buttons","rows":[[{"label":"Continue"}]]}]}`)
-	return []msg.CombinationRule{
-		{Name: albumRule, Formats: []string{"image", "video"}, Description: fmt.Sprintf("Consecutive images and videos form albums of at most %d items. A single item is sent separately. GIF animations and voice messages break albums.", maxAlbumMedia), ExampleJSON: example},
-		{Name: replyRule, Formats: []string{"quote", "text", "markdown", "mention", "image", "video", "voice", "file"}, Description: "At most one quote; it applies only to the first physical delivery and must refer to the same chat.", ExampleJSON: json.RawMessage(`{"parts":[{"type":"quote","message_ref":"<confirmed-message-ref>"},{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"text","text":"Details"}]}`)},
-		{Name: buttonsRule, Formats: []string{"buttons", "text", "markdown", "mention", "image", "video", "voice", "file"}, Description: "At most one keyboard; it attaches only to the last physical delivery. An album cannot carry buttons: add text after the album, then buttons.", ExampleJSON: example},
+	var rules []msg.CombinationRule
+	if err := json.Unmarshal(combinationsJSON, &rules); err != nil {
+		panic(fmt.Errorf("decode declarations/combinations.json: %w", err))
 	}
+	for index := range rules {
+		rules[index].Description = strings.ReplaceAll(rules[index].Description, "{max_album_media}", strconv.Itoa(maxAlbumMedia))
+	}
+	return rules
 }

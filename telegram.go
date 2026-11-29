@@ -1,4 +1,7 @@
-// Package telegram 提供官方平台适配器的公开构造入口。
+// Package telegram 提供官方 Telegram Adapter 的公开构造入口。
+//
+// [New] 创建供 sdk.RunAdapter 装配的适配器，[AdapterID] 标识注册的平台。
+// 平台动作、扩展事件、权限与模拟端分别由 action、event、perm 和 telegramtest 子包提供。
 package telegram
 
 import (

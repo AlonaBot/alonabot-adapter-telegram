@@ -29,8 +29,8 @@ type telegramChat struct {
 
 type telegramEntity struct {
 	Type     string        `json:"type"`
-	Offset   int           `json:"offset"`
-	Length   int           `json:"length"`
+	Offset   int           `json:"offset"` // UTF-16 码元偏移。
+	Length   int           `json:"length"` // UTF-16 码元长度。
 	URL      *string       `json:"url"`
 	Language *string       `json:"language"`
 	User     *telegramUser `json:"user"`
@@ -38,7 +38,7 @@ type telegramEntity struct {
 
 type telegramMessage struct {
 	ID              int64            `json:"message_id"`
-	Date            int64            `json:"date"`
+	Date            int64            `json:"date"` // Unix 秒；0 在归一化时保留 time.Time 零值。
 	Chat            telegramChat     `json:"chat"`
 	From            *telegramUser    `json:"from"`
 	SenderChat      *telegramChat    `json:"sender_chat"`
@@ -80,7 +80,7 @@ func (m chatMember) present() bool {
 type membershipUpdate struct {
 	Chat telegramChat  `json:"chat"`
 	From *telegramUser `json:"from"`
-	Date int64         `json:"date"`
+	Date int64         `json:"date"` // Unix 秒；0 时事件 OccurredAt 保持 time.Time 零值。
 	Old  chatMember    `json:"old_chat_member"`
 	New  chatMember    `json:"new_chat_member"`
 }
@@ -105,7 +105,7 @@ func (r telegramReaction) text() string {
 type reactionUpdate struct {
 	Chat      telegramChat       `json:"chat"`
 	User      *telegramUser      `json:"user"`
-	Date      int64              `json:"date"`
+	Date      int64              `json:"date"` // Unix 秒；0 时事件 OccurredAt 保持 time.Time 零值。
 	MessageID int64              `json:"message_id"`
 	Old       []telegramReaction `json:"old_reaction"`
 	New       []telegramReaction `json:"new_reaction"`
@@ -275,6 +275,7 @@ func localeCase(tag string) string {
 }
 
 func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Event, error) {
+	// 1. 当前消息决定会话与 Actor，引用中的作者只保留为内容来源。
 	event := i.baseEvent(received.Chat, received.Date, received.From)
 	event.Session = received.session()
 	if received.SenderChat != nil {
@@ -284,6 +285,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 	if err != nil {
 		return nil, err
 	}
+	// 2. 引用始终保留实际句柄；仅同会话且内容链非空时附快照，异话题的 Snapshot 留空。
 	if reply := received.Reply; reply != nil {
 		reference := msg.ReferenceSegment{Ref: msg.Ref(reply.session(), strconv.FormatInt(reply.ID, 10), i.id)}
 		if reply.session() == event.Session {
@@ -293,9 +295,11 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 			}
 			if len(content) > 0 {
 				snapshot := &msg.ForwardItem{Chain: content}
+				// date 按 Unix 秒解析；零值保留未知时间。
 				if reply.Date != 0 {
 					snapshot.OccurredAt = time.Unix(reply.Date, 0)
 				}
+				// 缺少用户或以聊天身份发言时 Source 留空。
 				if actor := i.actor(reply.From); actor != nil && reply.SenderChat == nil {
 					snapshot.Source = &msg.ForwardSource{DisplayName: actor.DisplayName, ExternalUserID: actor.ExternalUserID}
 				}
@@ -304,6 +308,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 		}
 		chain = append(chain, reference)
 	}
+	// 3. 平台消息与事件 payload 共用同一条链，保持普通消息和编辑事件的读取一致。
 	platformID := strconv.FormatInt(received.ID, 10)
 	event.Message = &msg.PlatformMessage{PlatformMessageID: platformID, Chain: chain, MediaGroupID: deref(received.MediaGroupID)}
 	if edited {
@@ -316,6 +321,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 	return event, nil
 }
 
+// session 仅在论坛话题消息带有 ThreadID 时细分会话，其余使用聊天会话。
 func (m *telegramMessage) session() string {
 	thread := ""
 	if m.IsTopicMessage && m.ThreadID != nil {
@@ -324,8 +330,10 @@ func (m *telegramMessage) session() string {
 	return msg.SID(AdapterID, strconv.FormatInt(m.Chat.ID, 10), thread)
 }
 
-// messageChain 共用正文与引用快照的归一化，不把引用中的文本算入当前命令。
+// messageChain 仅归一化当前对象的正文与媒体，返回的 bool 表示是否指向机器人。
+// 引用快照共用此入口；其 toMe 由调用方丢弃，嵌套 Reply 的正文也不递归展开。
 func (i *instance) messageChain(received *telegramMessage) (msg.Chain, bool, error) {
+	// 1. 归一化文本实体并识别提及；无 text 时使用 caption 及其实体。
 	chain := msg.Chain{}
 	text, entities := received.Text, received.Entities
 	if text == nil {
@@ -352,6 +360,7 @@ func (i *instance) messageChain(received *telegramMessage) (msg.Chain, bool, err
 		}
 		chain = msg.Chain{segment}
 	}
+	// 2. 媒体保留入站来源描述，交 Core 登记和授权，归一化期间不取件。
 	if media := received.mediaSegment(); media != nil {
 		// caption 随媒体片段交付，避免同时形成重复的文本回复。
 		if received.Text == nil {

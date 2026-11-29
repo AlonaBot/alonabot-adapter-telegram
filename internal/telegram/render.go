@@ -172,6 +172,7 @@ func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
 	return result, nil
 }
 
+// checkButtons 校验布局、标签及 URL 与 CoreToken 互斥，允许选项按钮尚未签发 CoreToken。
 func checkButtons(buttons msg.ButtonsSegment) *errcode.Error {
 	if len(buttons.Rows) == 0 {
 		return invalidPlan("buttons require rows")
@@ -193,9 +194,11 @@ func checkButtons(buttons msg.ButtonsSegment) *errcode.Error {
 }
 
 func renderButtons(buttons msg.ButtonsSegment) (map[string]any, *errcode.Error) {
+	// 1. 复用预检的布局与标签规则。
 	if err := checkButtons(buttons); err != nil {
 		return nil, err
 	}
+	// 2. 链接按钮保留 URL；选项按钮携带 Core 已签发且长度合规的 token（按字节计）。
 	rows := make([][]map[string]any, 0, len(buttons.Rows))
 	for _, row := range buttons.Rows {
 		rendered := make([]map[string]any, 0, len(row))

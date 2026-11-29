@@ -19,12 +19,12 @@ const maxDownloadSize = 20 * 1024 * 1024
 
 type telegramFile struct {
 	ID       string  `json:"file_id"`
-	Size     *uint64 `json:"file_size"`
+	Size     *uint64 `json:"file_size"` // 字节；nil 表示平台未给出。
 	MIME     *string `json:"mime_type"`
 	Filename *string `json:"file_name"`
 	Width    uint64  `json:"width"`
 	Height   uint64  `json:"height"`
-	Duration uint64  `json:"duration"`
+	Duration uint64  `json:"duration"` // 秒。
 }
 
 type telegramSticker struct {
@@ -77,7 +77,7 @@ func (m *telegramMessage) mediaSegment() msg.Segment {
 
 type platformFileLocation struct {
 	Path string  `json:"file_path"`
-	Size *uint64 `json:"file_size"`
+	Size *uint64 `json:"file_size"` // 字节；nil 时通过下载响应确定 EOF。
 }
 
 func (i *instance) fileLocation(ctx context.Context, fileID string, offset uint64) (*platformFileLocation, error) {
@@ -116,7 +116,7 @@ func (i *instance) fileLocation(ctx context.Context, fileID string, offset uint6
 }
 
 // ReadPlatformFile 经实例的 HTTP 客户端按需读取平台文件；内容缓存由 Core 持有。
-// offset 为 0 时刷新文件路径，后续分块复用，读取完成或出错时移除。
+// offset、length 与 next 均按字节计；offset 为 0 时刷新路径，后续分块复用，完成或出错时移除。
 func (i *instance) ReadPlatformFile(ctx context.Context, fileID string, offset uint64, length uint32) (data []byte, next uint64, eof bool, err error) {
 	// 1. 新一轮取件刷新可信平台路径，避免沿用上次中途放弃的过期路径。
 	file, err := i.fileLocation(ctx, fileID, offset)

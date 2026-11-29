@@ -1,0 +1,77 @@
+[
+  {
+    "Name": "message.voice",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.delete",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "commands.sync",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "button.clicked",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.send",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.markdown",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.album",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.reference",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.buttons",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.edit",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.created",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "message.edited",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "member.joined",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "member.left",
+    "Supported": true,
+    "Version": 1
+  },
+  {
+    "Name": "reaction.added",
+    "Supported": true,
+    "Version": 1
+  }
+]

@@ -1,13 +1,7 @@
 package telegram
 
 import (
-	"bytes"
-	"encoding/base64"
-	"fmt"
-	"net/url"
 	"slices"
-	"strings"
-	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
@@ -15,42 +9,37 @@ import (
 
 const maxAlbumMedia = 10 // MESSAGE-MODEL §6.2：连续图片、视频每组最多十项。
 
-type plannedUpload struct {
-	field    string
-	token    string
-	filename string
-	mime     string
-	content  []byte
-}
-
+// sendOperation 保存一次 Bot API 投递及其输入片段归属。
 type sendOperation struct {
 	method         string
 	params         map[string]any
 	uploads        []plannedUpload
-	segmentIndexes []uint32
+	segmentIndexes []uint32 // 输入链中从零开始的下标，升序排列，含归本次投递的引用或按钮。
 }
 
+// sendPlan 按输入顺序保存非空投递列表，供 Send 依次执行并记录分项回执。
 type sendPlan struct {
 	operations []sendOperation
 }
 
-// sendTopology 保存只读编排；渲染阶段再解析上传内容和 CoreToken。
+// sendTopology 保存预检与发送共用的编排，仅依据链内信息分组，媒体取件留给发送阶段。
 type sendTopology struct {
-	common                       map[string]any
-	content                      msg.Chain
-	indexes                      []uint32
-	groups                       []sendGroup
-	reply                        map[string]any
-	referenceIndex, buttonsIndex int
-	unknown                      bool // 图片来源缺少决定动画/相册的可信 MIME。
+	common                       map[string]any // 每次投递共用的 chat_id 和可选 message_thread_id。
+	content                      msg.Chain      // 已移除引用和按钮的可发送内容，保持输入顺序。
+	indexes                      []uint32       // 与 content 一一对应，值为输入链中从零开始的下标。
+	groups                       []sendGroup    // 按 content 的位置划分投递；unknown 时分组尚待可信 MIME 确定。
+	reply                        map[string]any // 首次投递使用的 reply_parameters，缺少引用时为 nil。
+	referenceIndex, buttonsIndex int            // 各自在原始输入链中的下标；-1 表示未提供。
+	unknown                      bool           // 至少一张图片缺少决定独立动画或相册分组的可信 MIME。
 }
 
+// sendGroup 用非空半开区间标记 content 中归同一次投递的连续片段。
 type sendGroup struct {
-	start, end int
+	start, end int // content[start:end]，引用和按钮由 buildSendPlan 另行归属。
 }
 
 func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
-	// 1. 校验目标和全部片段；计划阶段不读取媒体或调用平台。
+	// 1. 校验目标、引用和按钮结构，分离可发送内容并保留原下标。
 	_, chat, thread, parseErr := msg.ParseSID(to)
 	chatID, ok := decimalID(chat)
 	if parseErr != nil || !ok {
@@ -115,7 +104,7 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 	if len(content) == 0 {
 		return nil, invalidPlan("chain requires sendable content")
 	}
-	// 2. 分组规则由只读预检和真实发送共用。
+	// 2. 合并邻接文本与相册；记录未知 MIME 对后续分组的影响。
 	lastUncertain := false
 	for start := 0; start < len(content); {
 		end := start + 1
@@ -140,6 +129,7 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 		lastUncertain = uncertain
 		start = end
 	}
+	// 3. 末组确定为相册时拒绝按钮；分组尚未确定则保留 unknown。
 	last := topology.groups[len(topology.groups)-1]
 	if buttonsIndex >= 0 && last.end-last.start > 1 && isAlbum(content[last.start]) && !lastUncertain {
 		return nil, planError(errcode.Unsupported, buttonsRule+": telegram cannot attach buttons to an album; add text after the album")
@@ -157,7 +147,7 @@ func buildSendPlan(to string, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	}
 	content, indexes, common := topology.content, topology.indexes, topology.common
 	plan := &sendPlan{}
-	// 2. 按原顺序组合邻接文本、媒体组与独立文件。
+	// 2. 按组渲染平台参数和上传描述，取件留给 Send。
 	for _, group := range topology.groups {
 		start, end := group.start, group.end
 		operation := sendOperation{params: make(map[string]any)}
@@ -266,131 +256,3 @@ func isAlbum(s msg.Segment) bool {
 	return false
 }
 func isFile(s msg.Segment) bool { _, ok := s.(msg.FileSegment); return ok }
-
-func isStandaloneMedia(s msg.Segment) bool {
-	if _, ok := s.(msg.VoiceSegment); ok {
-		return true
-	}
-	image, ok := s.(msg.ImageSegment)
-	if !ok {
-		return false
-	}
-	if image.Source.MediaRef != "" || image.Source.PlatformFile != "" || image.Source.Incoming != nil {
-		return image.Source.MIME == "image/gif"
-	}
-	if image.Source.InlineBase64 != "" {
-		prefix, _ := base64.StdEncoding.DecodeString(image.Source.InlineBase64[:min(8, len(image.Source.InlineBase64))])
-		return bytes.HasPrefix(prefix, []byte("GIF8"))
-	}
-	return false
-}
-
-func renderMedia(segment msg.Segment, index uint32) (map[string]any, *plannedUpload, *errcode.Error) {
-	content, err := checkMedia(segment)
-	if err != nil {
-		return nil, nil, err
-	}
-	var source msg.MediaSource
-	var caption string
-	kind, filename := "", ""
-	result := make(map[string]any)
-	switch media := segment.(type) {
-	case msg.ImageSegment:
-		source, caption, kind = media.Source, media.Caption, "photo"
-		if isStandaloneMedia(media) {
-			kind = "animation"
-		}
-	case msg.VoiceSegment:
-		source, caption, kind = media.Source, media.Caption, "voice"
-		if media.Duration != 0 {
-			result["duration"] = uint64(media.Duration / time.Second)
-		}
-	case msg.VideoSegment:
-		source, caption, kind = media.Source, media.Caption, "video"
-		if media.Duration != 0 {
-			result["duration"] = uint64(media.Duration / time.Second)
-		}
-	case msg.FileSegment:
-		source, caption, kind = media.Source, media.Caption, "document"
-		filename = media.Filename
-	}
-	if caption != "" {
-		result["caption"] = caption
-	}
-	result["type"] = kind
-	switch {
-	case source.PlatformFile != "":
-		result["media"] = source.PlatformFile
-		return result, nil, nil
-	case source.MediaRef != "" || source.InlineBase64 != "":
-		field := fmt.Sprintf("media_%d", index)
-		result["media"] = "attach://" + field
-		contentType := source.MIME
-		if kind == "animation" {
-			contentType = "image/gif"
-		}
-		if filename == "" {
-			filename = field
-			if contentType == "image/gif" {
-				filename += ".gif"
-			}
-		}
-		return result, &plannedUpload{field: field, token: source.MediaRef, filename: filename, mime: contentType, content: content}, nil
-	case source.HTTPSURL != "":
-		result["media"] = source.HTTPSURL
-		return result, nil, nil
-	default:
-		return nil, nil, invalidPlan("media source must be platform_file, media_ref, inline_base64 or https_url")
-	}
-}
-
-func mediaSource(segment msg.Segment) (msg.MediaSource, string) {
-	switch media := segment.(type) {
-	case msg.ImageSegment:
-		return media.Source, media.Caption
-	case msg.VideoSegment:
-		return media.Source, media.Caption
-	case msg.VoiceSegment:
-		return media.Source, media.Caption
-	case msg.FileSegment:
-		return media.Source, media.Caption
-	}
-	return msg.MediaSource{}, ""
-}
-
-func checkMedia(segment msg.Segment) ([]byte, *errcode.Error) {
-	source, caption := mediaSource(segment)
-	if file, ok := segment.(msg.FileSegment); ok && strings.ContainsAny(file.Filename, "/\\") {
-		return nil, invalidPlan("file filename must not contain a path")
-	}
-	if utf16Length(caption) > maxCaptionUTF16 {
-		return nil, invalidPlan("telegram caption exceeds UTF-16 length limit")
-	}
-	switch {
-	case source.PlatformFile != "", source.MediaRef != "", source.Incoming != nil:
-		return nil, nil
-	case source.InlineBase64 != "":
-		content, err := base64.StdEncoding.DecodeString(source.InlineBase64)
-		if err != nil {
-			return nil, invalidPlan("invalid inline_base64: " + err.Error())
-		}
-		return content, nil
-	case source.HTTPSURL != "":
-		parsed, err := url.Parse(source.HTTPSURL)
-		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-			return nil, invalidPlan("media URL must use https")
-		}
-		return nil, nil
-	default:
-		return nil, invalidPlan("media source must be platform_file, media_ref, incoming, inline_base64 or https_url")
-	}
-}
-
-func imageMIMEUnknown(segment msg.Segment) bool {
-	image, ok := segment.(msg.ImageSegment)
-	if !ok {
-		return false
-	}
-	source := image.Source
-	return source.MIME == "" && (source.MediaRef != "" || source.Incoming != nil || source.PlatformFile != "")
-}

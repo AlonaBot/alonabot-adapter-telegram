@@ -2,6 +2,10 @@
 //
 // [New] 创建供 sdk.RunAdapter 使用的 Adapter。每个实例独占 HTTP 客户端和接收循环；
 // Core 持久化逐条游标，实例仅在收到应答后推进内存状态（MESSAGE-MODEL §6.1）。
+//
+// 包的组成：[telegramAdapter] 管理实例槽与声明，[instance] 负责接收和出站操作；
+// [sendTopology] 共用分组规则，[sendPlan] 保存实际发送参数和片段回执归属，
+// [botClient] 处理 Bot API 传输、multipart 上传和凭据脱敏。
 package telegram
 
 import (
@@ -43,11 +47,7 @@ func New() adapter.Adapter {
 	return &telegramAdapter{instances: make(map[string]*instance), now: time.Now}
 }
 
-func platformCapabilities() []msg.Capability {
-	return []msg.Capability{{Name: "message.voice", Version: 1, Supported: true}, {Name: "message.delete", Version: 1, Supported: true}, {Name: "commands.sync", Version: 1, Supported: true}, {Name: "button.clicked", Version: 1, Supported: true}, {Name: "message.send", Version: 1, Supported: true, TextLimit: &msg.TextLimit{Max: maxTextUTF16, Unit: msg.TextUTF16CodeUnits}}, {Name: "message.markdown", Version: 1, Supported: true}, {Name: "message.album", Version: 1, Supported: true}, {Name: "message.reference", Version: 1, Supported: true}, {Name: "message.buttons", Version: 1, Supported: true}, {Name: editCapability, Version: 1, Supported: true}, {Name: "message.created", Version: 1, Supported: true}, {Name: "message.edited", Version: 1, Supported: true}, {Name: "member.joined", Version: 1, Supported: true}, {Name: "member.left", Version: 1, Supported: true}, {Name: "reaction.added", Version: 1, Supported: true}}
-}
-
-// Descriptor 声明本 Adapter 的接收、发送、编辑能力与会话平台权限。
+// Descriptor 返回本次装配独占的声明；损坏的固定资源在注册前以 panic 报告。
 func (a *telegramAdapter) Descriptor() *adapter.Descriptor {
 	return &adapter.Descriptor{
 		AdapterID: AdapterID, Capabilities: platformCapabilities(),
@@ -169,25 +169,26 @@ func startError(err error) error {
 }
 
 type cursor struct {
-	Offset             int64 `json:"offset"`
-	RoundStartUnixMS   int64 `json:"round_start_unix_ms"`
-	LastAcceptedUnixMS int64 `json:"last_accepted_unix_ms"`
+	Offset             int64 `json:"offset"`                // 下一次 getUpdates 的起点；零启动新一轮。
+	RoundStartUnixMS   int64 `json:"round_start_unix_ms"`   // 接收轮次起点，Unix 毫秒。
+	LastAcceptedUnixMS int64 `json:"last_accepted_unix_ms"` // 最后交付时间，Unix 毫秒；零表示本轮尚未交付。
 }
 
-// instance 的接收状态仅由 receive goroutine 修改；Stop 通过 cancel/done 交接生命周期。
+// instance 的游标仅由 receive goroutine 修改；Stop 通过 cancel/done 交接生命周期。
+// client 与账号在启动后供接收、动作和发送共用，文件与管理员缓存分别受专属锁保护。
 type instance struct {
-	fileMu           sync.Mutex // 仅保护文件路径缓存的读写。
-	files            map[string]*platformFileLocation
+	fileMu           sync.Mutex                       // 仅保护文件路径缓存的读写。
+	files            map[string]*platformFileLocation // 由 fileMu 保护；完成取件或出错后移除。
 	client           *botClient
 	core             adapter.Core
 	id               string
 	account          adapter.Account
 	botID            int64
-	cancel           context.CancelFunc
-	done             chan struct{}
+	cancel           context.CancelFunc // 由 Start 在 mu 内发布，账号检查用它区分已激活实例。
+	done             chan struct{}      // 仅接收 goroutine 关闭；Stop 等待其退出。
 	now              func() time.Time
-	administrators   map[int64]administratorCache
-	administratorsMu sync.Mutex // 接收循环与成员管理动作共用缓存。
+	administrators   map[int64]administratorCache // 由 administratorsMu 保护。
+	administratorsMu sync.Mutex                   // 接收循环与成员管理动作共用缓存。
 	commandConfig    adapter.CommandMenuConfig
 }
 
@@ -230,7 +231,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 					code = errcode.FailedPrecondition
 				}
 				if reportErr := i.core.ReportFailure(ctx, &errcode.Error{Code: code, Message: message}); reportErr != nil {
-					slog.Error("report telegram failure", "error", i.client.safeError(reportErr))
+					slog.Error("Telegram could not report its instance failure: "+i.client.safeError(reportErr).Error(), "error", i.client.safeError(reportErr))
 				}
 				return
 			}
@@ -252,9 +253,9 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 		// 4. Core 确认失败保留旧游标并退避；无法定位的 update 上报后退出。
 		if err != nil {
 			if errors.Is(err, errInvalidUpdateID) {
-				slog.Warn("telegram receive failed", "adapter_instance_id", i.id, "error", i.client.safeError(err))
+				slog.Warn("Telegram receive failed: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.safeError(err))
 				if reportErr := i.core.ReportFailure(ctx, &errcode.Error{Code: errcode.Unavailable, Message: errInvalidUpdateID.Error()}); reportErr != nil {
-					slog.Error("report telegram failure", "error", i.client.safeError(reportErr))
+					slog.Error("Telegram could not report its instance failure: "+i.client.safeError(reportErr).Error(), "error", i.client.safeError(reportErr))
 				}
 				return
 			}
@@ -262,7 +263,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 			if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 				return
 			}
-			slog.Warn("telegram receive failed", "adapter_instance_id", i.id, "error", i.client.safeError(err))
+			slog.Warn("Telegram receive failed: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.safeError(err))
 			delay := backoff
 			var api *apiError
 			if errors.As(err, &api) && api.status == http.StatusTooManyRequests && api.retryAfter > 0 {
@@ -284,7 +285,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 				if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 					return
 				}
-				slog.Warn("save telegram receive round failed", "error", i.client.safeError(err))
+				slog.Warn("Telegram could not save the new receive round: "+i.client.safeError(err).Error(), "error", i.client.safeError(err))
 				if !waitReceive(ctx, backoff) {
 					return
 				}
@@ -323,7 +324,7 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 		err = i.addPlatformPermissions(ctx, raw, events)
 	}
 	if err != nil {
-		slog.Warn("skip malformed telegram update", "adapter_instance_id", i.id, "update_id", *update.ID, "error", i.client.safeError(err))
+		slog.Warn("Telegram skipped a malformed update: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "update_id", *update.ID, "error", i.client.safeError(err))
 		events = nil
 	}
 	// 2. 无法标准化或不支持的 update 仅推进游标，保存失败仍按旧游标重拉。
@@ -365,6 +366,7 @@ func (i *instance) save(ctx context.Context, event *msg.Event, next cursor) erro
 func waitReceive(ctx context.Context, delay time.Duration) bool {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
+	// 退避期间仍响应停止；timer 由当前调用释放。
 	select {
 	case <-ctx.Done():
 		return false

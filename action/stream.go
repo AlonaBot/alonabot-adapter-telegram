@@ -10,10 +10,18 @@ import (
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
+// DraftUpdate 更新临时草稿；输入关闭后 StreamDraft 经普通 Send 发送最后的 Text。
+type DraftUpdate struct {
+	Text   string
+	Format msg.TextFormat
+}
+
+const typingRefreshInterval = 4 * time.Second // 与使用指南约定的输入状态刷新周期一致。
+
 // Typing 立即发送 typing 并每 4 秒刷新，ctx 结束或平台错误时退出并返回原因。
 func Typing(ctx context.Context, to string, opts ...sdk.SendOption) error {
 	client := platform.NewClient(ctx)
-	ticker := time.NewTicker(4 * time.Second)
+	ticker := time.NewTicker(typingRefreshInterval)
 	defer ticker.Stop()
 	for {
 		if err := ctx.Err(); err != nil {
@@ -22,6 +30,7 @@ func Typing(ctx context.Context, to string, opts ...sdk.SendOption) error {
 		if _, err := SendChatAction(client, to, SendChatActionParams{Action: "typing"}, opts...); err != nil {
 			return err
 		}
+		// 等待下一次刷新，同时让取消立即结束输入状态循环。
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -40,6 +49,7 @@ func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUp
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		// 调用者关闭 updates 后发布最终消息；取消只结束草稿循环。
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()

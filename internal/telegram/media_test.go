@@ -19,6 +19,7 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// TestIncomingMedia 验证入站媒体按需下载、Range 分块和放弃后刷新路径。
 func TestIncomingMedia(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	content := []byte("a platform file read in chunks")
@@ -144,6 +145,7 @@ func TestIncomingMedia(t *testing.T) {
 	})
 }
 
+// TestMediaDownloadRedaction 验证下载各失败阶段的凭据脱敏及重定向隔离。
 func TestMediaDownloadRedaction(t *testing.T) {
 	const token = "local-secret-token"
 	for _, stage := range []string{"getFile", "download", "redirect", "transport"} {

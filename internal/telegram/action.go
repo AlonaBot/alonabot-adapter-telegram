@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"unicode/utf8"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
@@ -11,6 +12,9 @@ import (
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 )
+
+// maxChatTitleRunes 遵循 Bot API setChatTitle 的字符数上限。
+const maxChatTitleRunes = 128
 
 var _ adapter.ActionExecutor = (*instance)(nil)
 
@@ -47,6 +51,7 @@ var actionMethods = map[string]string{
 // Action 从已准入 Target 取得聊天和话题，并将十进制字符串 ID 转成平台整数。
 // 返回平台 result JSON 原文，公开带类型入口负责把结果 ID 读为十进制字符串。
 func (i *instance) Action(ctx context.Context, to, name string, version uint32, raw json.RawMessage) (json.RawMessage, *errcode.Error) {
+	// 1. 验证动作版本与目标，把插件参数中的字符串 ID 转为平台整数。
 	method, ok := actionMethods[name]
 	if !ok || version != 1 {
 		return nil, planError(errcode.Unsupported, "unsupported telegram action or version")
@@ -83,8 +88,8 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 		params["message_id"] = id
 	case "setChatTitle":
 		title, ok := params["title"].(string)
-		if !ok || utf8.RuneCountInString(title) < 1 || utf8.RuneCountInString(title) > 128 {
-			return nil, invalidPlan("title must contain 1 to 128 characters")
+		if !ok || utf8.RuneCountInString(title) < 1 || utf8.RuneCountInString(title) > maxChatTitleRunes {
+			return nil, invalidPlan(fmt.Sprintf("title must contain 1 to %d characters", maxChatTitleRunes))
 		}
 	case "sendChatAction":
 		state, _ := params["action"].(string)
@@ -111,6 +116,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 			return nil, invalidPlan("unsupported draft parse_mode")
 		}
 	}
+	// 2. 仅输入状态和草稿携带话题；回应与文本实体按 Bot API 边界验证。
 	if method == "sendChatAction" || method == "sendMessageDraft" {
 		if thread != "" {
 			id, valid := decimalID(thread)
@@ -162,6 +168,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 			}
 		}
 	}
+	// 3. 保留平台原始结果，成员管理成功后作废接收侧共用的权限缓存。
 	var result json.RawMessage
 	if err := i.client.call(ctx, method, params, &result); err != nil {
 		return result, i.platformSendError(err)
