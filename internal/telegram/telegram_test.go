@@ -271,7 +271,7 @@ func TestMessageMetadata(t *testing.T) {
 		actor bool
 	}{
 		{`"chat":{"id":-9,"type":"private"},"text":"private"`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"from":{"id":42}}`, true, true},
+		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"message_id":1,"date":122,"chat":{"id":-9,"type":"group"},"from":{"id":42},"text":"original"}`, true, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"😀 @EXAMPLE_BOT","entities":[{"type":"mention","offset":3,"length":12}]`, true, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"@Example","entities":[{"type":"mention","offset":0,"length":8}]`, false, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"bot","entities":[{"type":"text_mention","offset":0,"length":3,"user":{"id":42}}]`, true, true},

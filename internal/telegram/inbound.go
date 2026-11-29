@@ -276,12 +276,56 @@ func localeCase(tag string) string {
 
 func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Event, error) {
 	event := i.baseEvent(received.Chat, received.Date, received.From)
+	event.Session = received.session()
 	if received.SenderChat != nil {
 		event.Actor = nil
 	}
-	if received.IsTopicMessage && received.ThreadID != nil {
-		event.Session = msg.SID(AdapterID, strconv.FormatInt(received.Chat.ID, 10), strconv.FormatInt(*received.ThreadID, 10))
+	chain, toMe, err := i.messageChain(received)
+	if err != nil {
+		return nil, err
 	}
+	if reply := received.Reply; reply != nil {
+		reference := msg.ReferenceSegment{Ref: msg.Ref(reply.session(), strconv.FormatInt(reply.ID, 10), i.id)}
+		if reply.session() == event.Session {
+			content, _, err := i.messageChain(reply)
+			if err != nil {
+				return nil, fmt.Errorf("reply_to_message: %w", err)
+			}
+			if len(content) > 0 {
+				snapshot := &msg.ForwardItem{Chain: content}
+				if reply.Date != 0 {
+					snapshot.OccurredAt = time.Unix(reply.Date, 0)
+				}
+				if actor := i.actor(reply.From); actor != nil && reply.SenderChat == nil {
+					snapshot.Source = &msg.ForwardSource{DisplayName: actor.DisplayName, ExternalUserID: actor.ExternalUserID}
+				}
+				reference.Snapshot = snapshot
+			}
+		}
+		chain = append(chain, reference)
+	}
+	platformID := strconv.FormatInt(received.ID, 10)
+	event.Message = &msg.PlatformMessage{PlatformMessageID: platformID, Chain: chain, MediaGroupID: deref(received.MediaGroupID)}
+	if edited {
+		event.Type = "message.edited"
+		event.Payload = &msg.EditedPayload{PlatformMessageID: platformID, Chain: chain}
+	} else {
+		event.Type = "message.created"
+		event.Payload = &msg.CreatedPayload{PlatformMessageID: platformID, Chain: chain, ToMe: toMe}
+	}
+	return event, nil
+}
+
+func (m *telegramMessage) session() string {
+	thread := ""
+	if m.IsTopicMessage && m.ThreadID != nil {
+		thread = strconv.FormatInt(*m.ThreadID, 10)
+	}
+	return msg.SID(AdapterID, strconv.FormatInt(m.Chat.ID, 10), thread)
+}
+
+// messageChain 共用正文与引用快照的归一化，不把引用中的文本算入当前命令。
+func (i *instance) messageChain(received *telegramMessage) (msg.Chain, bool, error) {
 	chain := msg.Chain{}
 	text, entities := received.Text, received.Entities
 	if text == nil {
@@ -293,7 +337,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 		for _, entity := range entities {
 			fragment, err := entityText(*text, entity.Offset, entity.Length)
 			if err != nil {
-				return nil, err
+				return nil, false, err
 			}
 			if entity.Type == "mention" && i.account.Username != "" && strings.EqualFold(fragment, "@"+i.account.Username) {
 				toMe = true
@@ -315,16 +359,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 		}
 		chain = append(chain, media)
 	}
-	platformID := strconv.FormatInt(received.ID, 10)
-	event.Message = &msg.PlatformMessage{PlatformMessageID: platformID, Chain: chain, MediaGroupID: deref(received.MediaGroupID)}
-	if edited {
-		event.Type = "message.edited"
-		event.Payload = &msg.EditedPayload{PlatformMessageID: platformID, Chain: chain}
-	} else {
-		event.Type = "message.created"
-		event.Payload = &msg.CreatedPayload{PlatformMessageID: platformID, Chain: chain, ToMe: toMe}
-	}
-	return event, nil
+	return chain, toMe, nil
 }
 
 // entityText 将 UTF-16 区间定位到完整字符边界；切分代理对的外部输入返回错误。
