@@ -3,6 +3,8 @@
 // [NewServer] 创建由测试拥有的 [Server]，支持账号检查、webhook 冲突、long polling
 // 与接收故障注入、文件下载、管理员查询、消息发送/编辑、平台动作和命令菜单；
 // 调用记录可验证订阅范围、逐条游标与出站参数。
+// [Server.Push] 注入入站 update，[Server.Requests] 读取消息与动作记录，
+// [Server.AddFile] 提供按需下载的媒体内容。
 package telegramtest
 
 import (
@@ -33,7 +35,7 @@ type Server struct {
 	subscription   []string
 	failureStatus  int
 	failures       int
-	changed        chan struct{}
+	changed        chan struct{} // notify 在 mu 内关闭并替换，唤醒已等待的请求。
 	closed         bool
 	files          map[string]platformFile
 	administrators map[int64]chatAdministrators
@@ -308,6 +310,7 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request) {
 			s.respond(w, http.StatusOK, result)
 			return
 		}
+		// 释放 mu 后等待，Push 和 Cleanup 才能唤醒全部在途 long poll。
 		select {
 		case <-r.Context().Done():
 			return

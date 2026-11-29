@@ -26,10 +26,10 @@ func (i *instance) callback(ctx context.Context, queryJSON json.RawMessage, upda
 	if err := i.client.call(ctx, "answerCallbackQuery", struct {
 		ID string `json:"callback_query_id"`
 	}{query.ID}, &answered); err != nil {
-		slog.Warn("answer telegram callback failed", "adapter_instance_id", i.id, "error", i.client.safeError(err))
+		slog.Warn("Telegram could not answer a callback: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.safeError(err))
 	}
 	if query.Message == nil {
-		slog.Info("skip telegram inline callback", "adapter_instance_id", i.id, "update_id", updateID)
+		slog.Info("Telegram skipped a callback without a chat message", "adapter_instance_id", i.id, "update_id", updateID)
 		return nil, nil
 	}
 	event := i.baseEvent(query.Message.Chat, 0, query.From)

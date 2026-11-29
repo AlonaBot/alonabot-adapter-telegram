@@ -16,12 +16,14 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// sendTestCore 持有出站媒体字节，按平台上传过程记录分块读取次数。
 type sendTestCore struct {
 	*recordingCore
 	media map[string][]byte
 	reads int
 }
 
+// ReadMedia 按偏移和长度返回 fixture 字节，验证 Adapter 遵守 1 MiB 分块契约。
 func (c *sendTestCore) ReadMedia(_ context.Context, token string, offset uint64, length uint32) ([]byte, uint64, bool, error) {
 	c.reads++
 	content, ok := c.media[token]
@@ -49,6 +51,7 @@ func TestSendPlan(t *testing.T) {
 	}
 	for _, scenario := range []string{"accepted", "second rejected", "first unknown", "long text", "forward", "missing button token", "markdown entities"} {
 		t.Run(scenario, func(t *testing.T) {
+			// 1. 每个场景启动独立实例与媒体源，注入单一平台或预检故障。
 			server := telegramtest.NewServer(t, "send-test-secret")
 			core := &sendTestCore{recordingCore: newRecordingCore(), media: map[string][]byte{"photo-a": bytes.Repeat([]byte{0, 1, 255}, 400000), "photo-b": []byte("second photo"), "document": []byte("document bytes")}}
 			config, err := json.Marshal(map[string]string{"token": "send-test-secret", "api_base_url": server.URL()})
@@ -78,12 +81,14 @@ func TestSendPlan(t *testing.T) {
 				segment := msg.TextSegment{Text: "bad", Format: msg.FormatMarkdown, Entities: []msg.TextEntity{{Type: msg.EntityBold, LengthUTF16: 3}}}
 				message = append(message, segment)
 			}
+			// 2. 经实例发送完整链，读取实际 Bot API 请求与部分回执。
 			target := msg.SID(AdapterID, "-123", "")
 			result, safe := running.Send(context.Background(), target, message)
 			requests := server.Requests()
 			if result == nil || result.Session != target || result.AdapterInstanceID != "send-instance" {
 				t.Fatalf("result target: %v", result)
 			}
+			// 3. 预检错误须零副作用；发送故障须保留已尝试与未尝试步骤。
 			if scenario != "accepted" && scenario != "second rejected" && scenario != "first unknown" {
 				if safe == nil || safe.Code != expectedCode || result.Status != msg.SendRejected || len(result.PartResults) != 0 || len(requests) != 0 || core.reads != 0 {
 					t.Fatalf("preflight: %v %v requests=%d reads=%d", result, safe, len(requests), core.reads)

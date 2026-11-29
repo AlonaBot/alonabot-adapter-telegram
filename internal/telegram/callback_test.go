@@ -10,6 +10,7 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// TestCallbackDelivery 验证回调先应答再交付、话题会话与 inline 回调仅推进游标。
 func TestCallbackDelivery(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(

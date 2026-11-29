@@ -25,7 +25,25 @@ API calls and file downloads share the instance proxy. Both API and file roots s
 
 Images, videos, files, and voice accept `https_url`, `platform_file`, `inline_base64`, and `media_ref`. Referenced uploads read Core media chunks directly into multipart requests; cancellation and read errors remain in send receipts. Voice is sent separately. Image references with trusted MIME `image/gif`, and inline images starting with `GIF8`, are sent as animations. Both break continuous albums, use a `.gif` upload name and MIME `image/gif`. Other uploads retain their source MIME and filename; unknown MIME uses `application/octet-stream`. HTTPS image URLs pass directly to Telegram.
 
+### Rich message formats and combinations
+
+Outbound descriptions declare `text`, `markdown`, `image`, `video`, `voice`, `file`, `mention`, `quote`, and `buttons` supported; `forward` is `unsupported`. Merged adjacent text and mentions allow up to 4096 UTF-16 code units; media captions allow 1024. Button labels must be nonempty and are preserved in full; no label length limit is declared. Sending validates the separate 64-byte callback token limit.
+
+- `telegram.album`: consecutive images and videos form groups of at most 10; single items are sent separately. GIF animations and voice break albums.
+- `telegram.reply_first`: a logical message allows one quote, applied to the first physical delivery and referring to the same chat.
+- `telegram.buttons_last`: a logical message allows one keyboard, applied to the last physical delivery. Add text to carry buttons after a final album.
+
+The Agent `send_message` tool accepts “album → text → buttons”:
+
+```json
+{"parts":[{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"image","source":{"https_url":"https://example.com/second.jpg"}},{"type":"text","text":"Choose an option"},{"type":"buttons","rows":[[{"label":"Continue"}]]}]}
+```
+
+This development candidate requires Core/SDK with `DescribeMessage` and `CheckMessage`. Read-only checks share grouping and validation with real sends and accept choice buttons before tokens are issued. Core supplies trusted MIME for `media_ref` and `incoming`; missing MIME that determines animation or album topology returns `unknown`. Definite rule violations return `unsupported` with the rule name; determined valid combinations return `supported`. Checking performs no media retrieval or platform requests. Final sends preserve actual delivery results and errors.
+
 Inbound voice becomes a voice segment, audio remains a file, animation/video_note become video, and static stickers become images. Animated and video stickers remain in the raw platform payload. Group/channel titles and private-chat names populate `chat_title`.
+
+Replies carry a `ReferenceSegment`. Text and media from `reply_to_message` in the same chat and topic become an optional `Snapshot`, with the original sender and time. Images use Core's existing media registration and read authorization. References from another chat or topic retain their actual handle; the Agent reports the scope mismatch in the current input. The snapshot contains the original content supplied by the current update. This feature requires Core/SDK with `ReferenceSegment.Snapshot`.
 
 Use `message.URLButton("Open", "https://example.com")` for URL buttons. Callback buttons use Core-issued tokens. Text editing and deletion are supported. Deletion follows input order in batches of at most 100 IDs; after a failure or unknown outcome, later receipts remain unattempted.
 
@@ -44,7 +62,7 @@ For example, pin the current message in a handler:
 _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-The caller implements `sdk/action.Caller`: handler `*sdk.Context`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
+The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
 
 `action.Typing(ctx, to, opts...)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates, opts...)` updates a private-chat draft from `DraftUpdate` values. When updates closes, it sends the final content through `sdk.Send`. `draftID` is a nonzero decimal string. Temporary drafts use platform actions; the final message runs outbound hooks. `SendMessageDraftParams` also supports `can_stop` and `keep_on_stop`.
 

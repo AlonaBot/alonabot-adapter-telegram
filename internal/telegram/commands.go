@@ -3,10 +3,18 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
 	"unicode/utf8"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+)
+
+// Bot API setMyCommands 规定菜单条目数、命令名字节数和描述字符数。
+const (
+	maxMenuCommands            = 100
+	maxCommandNameBytes        = 32
+	maxCommandDescriptionRunes = 256
 )
 
 var _ adapter.CommandMenuController = (*instance)(nil)
@@ -52,12 +60,13 @@ type botCommand struct {
 
 // SetCommandMenu 在首个请求前验证整份菜单；空集合也按原位置整份覆盖。
 func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu) *errcode.Error {
+	// 1. 完整验证菜单，确保后续条目失败时平台仍保留原菜单。
 	params, safe := commandMenuParams(menu.Scope, menu.LanguageCode)
 	if safe != nil {
 		return safe
 	}
-	if len(menu.Commands) > 100 {
-		return invalidPlan("command menu exceeds 100 commands")
+	if len(menu.Commands) > maxMenuCommands {
+		return invalidPlan(fmt.Sprintf("command menu exceeds %d commands", maxMenuCommands))
 	}
 	if menu.Scope.Type == "default" && len(menu.Commands) > 0 {
 		return invalidPlan("managed default command menu must be empty")
@@ -65,8 +74,8 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 	commands := make([]botCommand, 0, len(menu.Commands))
 	seen := make(map[string]bool)
 	for _, command := range menu.Commands {
-		if len(command.Name) < 1 || len(command.Name) > 32 {
-			return invalidPlan("command must contain 1 to 32 lowercase letters, digits or underscores")
+		if len(command.Name) < 1 || len(command.Name) > maxCommandNameBytes {
+			return invalidPlan(fmt.Sprintf("command must contain 1 to %d lowercase letters, digits or underscores", maxCommandNameBytes))
 		}
 		for _, c := range command.Name {
 			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
@@ -77,11 +86,12 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 			return invalidPlan("duplicate command: " + command.Name)
 		}
 		seen[command.Name] = true
-		if length := utf8.RuneCountInString(command.Description); length < 1 || length > 256 {
-			return invalidPlan("command description must contain 1 to 256 characters")
+		if length := utf8.RuneCountInString(command.Description); length < 1 || length > maxCommandDescriptionRunes {
+			return invalidPlan(fmt.Sprintf("command description must contain 1 to %d characters", maxCommandDescriptionRunes))
 		}
 		commands = append(commands, botCommand{Name: command.Name, Description: command.Description})
 	}
+	// 2. 同一 scope 和语言整份覆盖，只以平台 true 作为接受回执。
 	params["commands"] = commands
 	var accepted bool
 	if err := i.client.call(ctx, "setMyCommands", params, &accepted); err != nil {

@@ -1,10 +1,6 @@
-// Package action 提供 Telegram v1 平台动作及输入状态、草稿助手。
-// 所有 ID 使用十进制字符串；消息操作传入 message.Ref 句柄。
 package action
 
-import msg "github.com/AlonaBot/AlonaBot/sdk/message"
-
-// Empty 用于只需目标会话的动作。
+// Empty 为只需目标会话的动作提供空参数。
 type Empty struct{}
 
 // BanChatMemberParams 封禁成员；UntilDate 为 Unix 秒，零表示永久。
@@ -20,7 +16,7 @@ type UnbanChatMemberParams struct {
 	OnlyIfBanned bool   `json:"only_if_banned,omitempty"`
 }
 
-// ChatPermissions 中 false 显式撤销对应权限。
+// ChatPermissions 声明成员权限；false 显式撤销对应权限。
 type ChatPermissions struct {
 	CanSendMessages       bool `json:"can_send_messages"`
 	CanSendAudios         bool `json:"can_send_audios"`
@@ -44,16 +40,16 @@ type RestrictChatMemberParams struct {
 	UserID                        string          `json:"user_id"`
 	Permissions                   ChatPermissions `json:"permissions"`
 	UseIndependentChatPermissions bool            `json:"use_independent_chat_permissions,omitempty"`
-	UntilDate                     int64           `json:"until_date,omitempty"`
+	UntilDate                     int64           `json:"until_date,omitempty"` // Unix 秒；零表示永久。
 }
 
-// PinChatMessageParams 的 MessageID 由 PinChatMessage 从消息句柄填写。
+// PinChatMessageParams 声明置顶选项；MessageID 由 PinChatMessage 从消息句柄填写。
 type PinChatMessageParams struct {
 	MessageID           string `json:"message_id"`
 	DisableNotification bool   `json:"disable_notification,omitempty"`
 }
 
-// UnpinChatMessageParams 的空 MessageID 表示取消最近的置顶。
+// UnpinChatMessageParams 指定撤销的置顶；空 MessageID 表示最近的置顶。
 type UnpinChatMessageParams struct {
 	MessageID string `json:"message_id,omitempty"`
 }
@@ -62,10 +58,10 @@ type UnpinChatMessageParams struct {
 type Reaction struct {
 	Type          string `json:"type"`
 	Emoji         string `json:"emoji,omitempty"`
-	CustomEmojiID string `json:"custom_emoji_id,omitempty"`
+	CustomEmojiID string `json:"custom_emoji_id,omitempty"` // Type 为 custom_emoji 时填写。
 }
 
-// SetMessageReactionParams 的空 Reaction 清除机器人的回应。
+// SetMessageReactionParams 指定机器人的回应；空 Reaction 清除已有回应。
 type SetMessageReactionParams struct {
 	MessageID string     `json:"message_id"`
 	Reaction  []Reaction `json:"reaction"`
@@ -87,7 +83,7 @@ type SendChatActionParams struct {
 	Action string `json:"action"`
 }
 
-// SendMessageDraftParams 仅支持私聊，DraftID 为非零十进制字符串；空 Text 显示 Thinking 占位。
+// SendMessageDraftParams 指定私聊草稿；DraftID 为非零十进制字符串，空 Text 显示 Thinking 占位。
 type SendMessageDraftParams struct {
 	DraftID    string       `json:"draft_id"`
 	Text       string       `json:"text"`
@@ -97,48 +93,13 @@ type SendMessageDraftParams struct {
 	KeepOnStop bool         `json:"keep_on_stop,omitempty"`
 }
 
-// TextEntity 使用 Bot API 的 UTF-16 offset/length；文本提及的 UserID 放在 User 中。
+// TextEntity 声明 Bot API 文本实体；文本提及的用户 ID 放在 User.ID 中。
 type TextEntity struct {
 	Type          string `json:"type"`
-	Offset        uint32 `json:"offset"`
-	Length        uint32 `json:"length"`
+	Offset        uint32 `json:"offset"` // 从文本起点计的 UTF-16 码元数。
+	Length        uint32 `json:"length"` // 实体覆盖的 UTF-16 码元数。
 	URL           string `json:"url,omitempty"`
-	User          *User  `json:"user,omitempty"`
-	Language      string `json:"language,omitempty"`
+	User          *User  `json:"user,omitempty"`     // 仅 text_mention 提供。
+	Language      string `json:"language,omitempty"` // 仅 pre 可选。
 	CustomEmojiID string `json:"custom_emoji_id,omitempty"`
-}
-
-// Chat 保留常用会话字段；完整平台结果可通过 Call 获取。
-type Chat struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	Title     string `json:"title,omitempty"`
-	Username  string `json:"username,omitempty"`
-	FirstName string `json:"first_name,omitempty"`
-	LastName  string `json:"last_name,omitempty"`
-	IsForum   bool   `json:"is_forum,omitempty"`
-}
-
-// User 保存平台成员身份。
-type User struct {
-	ID        string `json:"id"`
-	IsBot     bool   `json:"is_bot"`
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name,omitempty"`
-	Username  string `json:"username,omitempty"`
-}
-
-// ChatMember 保存成员状态；完整权限字段可通过 Call 获取。
-type ChatMember struct {
-	Status      string `json:"status"`
-	User        User   `json:"user"`
-	IsMember    bool   `json:"is_member,omitempty"`
-	CustomTitle string `json:"custom_title,omitempty"`
-	UntilDate   int64  `json:"until_date,omitempty"`
-}
-
-// DraftUpdate 更新临时草稿；输入关闭后 StreamDraft 经普通 Send 发送最后的 Text。
-type DraftUpdate struct {
-	Text   string
-	Format msg.TextFormat
 }

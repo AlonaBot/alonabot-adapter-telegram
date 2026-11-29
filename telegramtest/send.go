@@ -34,6 +34,8 @@ type sendFault struct {
 	zero        bool
 	drop        bool
 }
+
+// sendState 归 Server 所有，全部读写由 Server.mu 保护。
 type sendState struct {
 	requests     []Request
 	menuRequests []Request
@@ -58,14 +60,14 @@ func (s *Server) SetResult(method string, result json.RawMessage) {
 	s.send.results[method] = slices.Clone(result)
 }
 
-// Requests 按到达顺序返回消息、编辑、回调与动作记录；菜单操作见 MenuRequests。
+// Requests 按到达顺序返回消息、编辑、回调与动作记录的深副本；菜单操作见 MenuRequests。
 func (s *Server) Requests() []Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return cloneRequests(s.send.requests)
 }
 
-// MenuRequests 返回命令菜单操作记录；自动菜单同步不会改变既有 Requests 的消息顺序。
+// MenuRequests 返回命令菜单操作记录的深副本；菜单同步与 Requests 分别记录。
 func (s *Server) MenuRequests() []Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()

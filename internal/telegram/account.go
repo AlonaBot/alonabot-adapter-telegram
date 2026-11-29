@@ -27,6 +27,7 @@ func serveAccountPage(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
+	// 1. 在 HTTP 配置边界读取并验证账号与连接参数。
 	var input struct {
 		Token      string `json:"token"`
 		APIBaseURL string `json:"api_base_url"`
@@ -63,6 +64,7 @@ func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
 	if input.ProxyMode == "" {
 		input.ProxyMode = proxyModeNone
 	}
+	// 2. 编辑已有账号时，从激活实例复用页面未回显的自定义代理。
 	if input.ProxyMode == proxyModeCustom && input.Proxy == "" {
 		a.mu.Lock()
 		if i := a.instances[input.InstanceID]; input.InstanceID != "" && i != nil && i.cancel != nil {
@@ -74,6 +76,7 @@ func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// 3. 独立客户端只验证 getMe，响应沿用 WebUI 的管理会话状态约定。
 	client, err := newBotClient(input.Token, input.APIBaseURL, input.ProxyMode, input.Proxy)
 	if err != nil {
 		fail(http.StatusBadRequest, err.Error())

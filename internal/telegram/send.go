@@ -17,8 +17,8 @@ import (
 const mediaReadChunk = 1 << 20 // CONTRACTS §1.3：每次媒体读取至多 1 MiB。
 
 type sentMessage struct {
-	ID   *int64 `json:"message_id"`
-	Date int64  `json:"date"`
+	ID   *int64 `json:"message_id"` // nil 表示平台遗漏 ID 并报错；0 在 Send 中表示已接受但无可用 ID。
+	Date int64  `json:"date"`       // Unix 秒；Send 仅以非零值填写 ProviderAcceptedAt。
 }
 
 // Send 完整预检后依次执行物理操作，失败时返回已发生的结果和安全错误。
@@ -34,7 +34,8 @@ func (i *instance) Send(ctx context.Context, to string, chain msg.Chain) (*msg.S
 	}
 	for index, operation := range plan.operations {
 		part := &result.PartResults[index]
-		// 2. 到达当前操作才分块读取媒体并上传，内存只保留当前块。
+		// 2. 到达当前操作才分块读取并上传 Core token 媒体；
+		// inline_base64 已在规划阶段完整解码并保存在 plannedUpload.content 中。
 		i.usedSendCapabilities(result, operation)
 		var messages []sentMessage
 		var message sentMessage
