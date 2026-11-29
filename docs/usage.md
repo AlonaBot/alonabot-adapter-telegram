@@ -43,6 +43,8 @@ This development candidate requires Core/SDK with `DescribeMessage` and `CheckMe
 
 Inbound voice becomes a voice segment, audio remains a file, animation/video_note become video, and static stickers become images. Animated and video stickers remain in the raw platform payload. Group/channel titles and private-chat names populate `chat_title`.
 
+Replies carry a `ReferenceSegment`. Text and media from `reply_to_message` in the same chat and topic become an optional `Snapshot`, with the original sender and time. Images use Core's existing media registration and read authorization. References from another chat or topic retain their actual handle; the Agent reports the scope mismatch in the current input. The snapshot contains the original content supplied by the current update. This feature requires Core/SDK with `ReferenceSegment.Snapshot`.
+
 Use `message.URLButton("Open", "https://example.com")` for URL buttons. Callback buttons use Core-issued tokens. Text editing and deletion are supported. Deletion follows input order in batches of at most 100 IDs; after a failure or unknown outcome, later receipts remain unattempted.
 
 ## Typed actions

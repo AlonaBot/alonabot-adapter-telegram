@@ -43,6 +43,8 @@ Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 
 入站 voice 映射为语音，audio 保持文件，animation/video_note 映射为视频，静态 sticker 映射为图片。动画和视频 sticker 保留在原始平台载荷中。群与频道标题、私聊姓名直接填入 `chat_title`。
 
+回复消息会附带 `ReferenceSegment`。同一聊天、同一话题的 `reply_to_message` 正文与媒体保存为可选 `Snapshot`，附原发送者和时间，图片沿用 Core 的媒体登记与读取授权。其他聊天或话题只保留真实引用句柄，Agent 会在本轮输入中说明归属不匹配。快照来自当前 update，包含其中实际提供的原消息内容；该能力需要含 `ReferenceSegment.Snapshot` 的 Core/SDK。
+
 使用 `message.URLButton("Open", "https://example.com")` 添加链接按钮；回调按钮继续使用 Core 签发的 token。支持文本编辑和撤回，撤回按输入顺序每批最多 100 个 ID；失败或结果未知后保留后续未尝试回执。
 
 公开 `action` 包提供以下 14 个 v1、chat scope 的带类型入口：
