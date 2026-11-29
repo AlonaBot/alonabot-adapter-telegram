@@ -28,17 +28,19 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// recordingCore 记录接收回调与持久游标；回调在启动前配置，切片由 mu 保护。
 type recordingCore struct {
 	mu       sync.Mutex
 	offsets  []int64
 	cursors  []cursor
 	events   []*msg.Event
-	failures chan *errcode.Error
-	saved    chan struct{}
+	failures chan *errcode.Error // 接收 goroutine 写入，测试读取。
+	saved    chan struct{}       // 游标保存后通知测试，和 failures 一样在 fixture 生命周期内保持打开。
 	onSave   func(cursor)
 	deliver  func(context.Context, *msg.Event, []byte) (bool, error)
 }
 
+// Deliver 先运行自定义交付逻辑，否则记录事件并保存游标。
 func (c *recordingCore) Deliver(ctx context.Context, event *msg.Event, raw []byte) (bool, error) {
 	if c.deliver != nil {
 		return c.deliver(ctx, event, raw)
@@ -49,6 +51,7 @@ func (c *recordingCore) Deliver(ctx context.Context, event *msg.Event, raw []byt
 	return false, c.SaveCursor(ctx, raw)
 }
 
+// SaveCursor 记录持久化内容后通知等待中的测试。
 func (c *recordingCore) SaveCursor(_ context.Context, raw []byte) error {
 	var next cursor
 	if err := json.Unmarshal(raw, &next); err != nil {
@@ -65,20 +68,23 @@ func (c *recordingCore) SaveCursor(_ context.Context, raw []byte) error {
 	return nil
 }
 
+// ReportFailure 将实例故障交给测试断言。
 func (c *recordingCore) ReportFailure(_ context.Context, e *errcode.Error) error {
 	c.failures <- e
 	return nil
 }
 
+// ReadMedia 拒绝接收 fixture 未配置的出站媒体请求。
 func (c *recordingCore) ReadMedia(context.Context, string, uint64, uint32) ([]byte, uint64, bool, error) {
 	return nil, 0, false, &sdk.Error{Code: errcode.Unsupported, Message: "outbound media is not configured in this receiving fixture"}
 }
 
+// MediaURL 拒绝接收 fixture 未配置的媒体授权地址请求。
 func (c *recordingCore) MediaURL(context.Context, string, string) (string, time.Time, error) {
 	return "", time.Time{}, &sdk.Error{Code: errcode.Unsupported, Message: "media URL is not configured in this receiving fixture"}
 }
 
-// SetDefault 会同时修改 log 包的输出与标志，清理时一并恢复。
+// setDefaultLogger 在清理时恢复默认 Logger 及被 slog.SetDefault 修改的 log 输出与标志。
 func setDefaultLogger(t *testing.T, logger *slog.Logger) {
 	t.Helper()
 	previous, writer, flags := slog.Default(), log.Writer(), log.Flags()
@@ -131,6 +137,7 @@ func accountStartRequest(t *testing.T, server *telegramtest.Server) adapter.Star
 
 func waitSaved(t *testing.T, channel <-chan struct{}) {
 	t.Helper()
+	// 保存通知与超时竞争，避免接收循环故障让测试永久等待。
 	select {
 	case <-channel:
 	case <-time.After(5 * time.Second):
@@ -138,6 +145,7 @@ func waitSaved(t *testing.T, channel <-chan struct{}) {
 	}
 }
 
+// TestReceiveLifecycle 验证账号映射、逐条交付游标、停止与 webhook 冲突。
 func TestReceiveLifecycle(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"hello"}}`), json.RawMessage(`{"update_id":11,"callback_query":{}}`), json.RawMessage(`{"update_id":12,"message":{"message_id":2,"date":124,"chat":{"id":9,"type":"private"},"text":"world"}}`))
@@ -174,6 +182,7 @@ func TestReceiveLifecycle(t *testing.T) {
 	}
 }
 
+// TestFatalAndRetry 验证凭据及 owner 冲突终止接收，临时故障退避后继续交付。
 func TestFatalAndRetry(t *testing.T) {
 	for _, status := range []int{401, 409, 502} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
@@ -224,6 +233,7 @@ func TestFatalAndRetry(t *testing.T) {
 	}
 }
 
+// TestRoundRebuild 验证长时间无新交付后先保存新轮次，再使用零 offset 拉取。
 func TestRoundRebuild(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":100,"callback_query":{}}`))
@@ -263,6 +273,7 @@ func TestRoundRebuild(t *testing.T) {
 	}
 }
 
+// TestMessageMetadata 验证 Actor、ToMe、实体、话题、相册标识与原始 update 的映射。
 func TestMessageMetadata(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	messages := []struct {
@@ -271,7 +282,7 @@ func TestMessageMetadata(t *testing.T) {
 		actor bool
 	}{
 		{`"chat":{"id":-9,"type":"private"},"text":"private"`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"from":{"id":42}}`, true, true},
+		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"message_id":1,"date":122,"chat":{"id":-9,"type":"group"},"from":{"id":42},"text":"original"}`, true, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"😀 @EXAMPLE_BOT","entities":[{"type":"mention","offset":3,"length":12}]`, true, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"@Example","entities":[{"type":"mention","offset":0,"length":8}]`, false, true},
 		{`"chat":{"id":-9,"type":"group"},"text":"bot","entities":[{"type":"text_mention","offset":0,"length":3,"user":{"id":42}}]`, true, true},
@@ -322,6 +333,7 @@ func TestMessageMetadata(t *testing.T) {
 	}
 }
 
+// TestSubscriptionAndRestart 验证固定订阅列表与恢复游标传入下一次接收循环。
 func TestSubscriptionAndRestart(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"callback_query":{}}`))
@@ -363,6 +375,7 @@ func awaitCondition(t *testing.T, ready func() bool) {
 	tick := time.NewTicker(time.Millisecond)
 	defer tick.Stop()
 	for !ready() {
+		// 定时重查异步状态，同时给等待设置测试期限。
 		select {
 		case <-deadline.C:
 			t.Fatal("condition was not reached")
@@ -371,6 +384,7 @@ func awaitCondition(t *testing.T, ready func() bool) {
 	}
 }
 
+// TestInstanceProxy 验证账号检查、webhook 查询与接收共用实例代理。
 func TestInstanceProxy(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	target, err := url.Parse(server.URL())
@@ -421,6 +435,7 @@ func TestInstanceProxy(t *testing.T) {
 	}
 }
 
+// TestDirectProxyModeIgnoresEnvironment 验证 none 模式直接连接并忽略环境及配置代理。
 func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	target, err := url.Parse(server.URL())
@@ -455,6 +470,7 @@ func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	}
 }
 
+// TestCredentialsStayRedacted 验证接收日志与启动传输错误中的 Bot token 已脱敏。
 func TestCredentialsStayRedacted(t *testing.T) {
 	var logs bytes.Buffer
 	setDefaultLogger(t, slog.New(slog.NewTextHandler(&logs, nil)))
@@ -493,6 +509,7 @@ func TestCredentialsStayRedacted(t *testing.T) {
 	}
 }
 
+// TestSequentialAcknowledgements 验证当前 update 等待 Core 确认期间后续事件保持未交付。
 func TestSequentialAcknowledgements(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	for n := 1; n <= 3; n++ {
@@ -505,6 +522,7 @@ func TestSequentialAcknowledgements(t *testing.T) {
 	core.deliver = func(ctx context.Context, e *msg.Event, raw []byte) (bool, error) {
 		if calls.Add(1) == 1 {
 			close(entered)
+			// 首条交付暂停至测试确认顺序，Stop 仍可取消该等待。
 			select {
 			case <-release:
 			case <-ctx.Done():
@@ -540,6 +558,7 @@ func TestSequentialAcknowledgements(t *testing.T) {
 	}
 }
 
+// TestNonMessageEvents 验证频道、编辑、成员变更与新增回应的事件身份和载荷。
 func TestNonMessageEvents(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	for _, raw := range []string{
@@ -591,6 +610,7 @@ func registerStop(t *testing.T, running adapter.Instance) {
 	})
 }
 
+// TestReactionCursorSurvivesRestart 验证多事件 update 中途停止时保留旧游标，重启后完整重拉。
 func TestReactionCursorSurvivesRestart(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"message_reaction":{"date":123,"chat":{"id":-1},"user":{"id":7},"message_id":1,"old_reaction":[],"new_reaction":[{"type":"emoji","emoji":"👍"},{"type":"emoji","emoji":"❤"}]}}`))
@@ -599,7 +619,7 @@ func TestReactionCursorSurvivesRestart(t *testing.T) {
 	var calls atomic.Int64
 	core.deliver = func(ctx context.Context, e *msg.Event, raw []byte) (bool, error) {
 		if calls.Add(1) == 2 {
-			close(second)
+			close(second) // 告知测试第二条交付已开始，随后由 Stop 取消。
 			<-ctx.Done()
 			return false, ctx.Err()
 		}
@@ -645,6 +665,7 @@ func TestReactionCursorSurvivesRestart(t *testing.T) {
 	}
 }
 
+// TestMalformedUpdateDoesNotBlockFollowingMessage 验证可定位的坏 update 推进游标后继续交付后续消息。
 func TestMalformedUpdateDoesNotBlockFollowingMessage(t *testing.T) {
 	for name, bad := range map[string]string{
 		"entity_range":     `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"private-update-text","entities":[{"type":"bold","offset":0,"length":50}]}}`,
@@ -675,6 +696,7 @@ func TestMalformedUpdateDoesNotBlockFollowingMessage(t *testing.T) {
 	}
 }
 
+// TestPlatformPermissions 验证管理员缓存、成员变更失效和获取失败时继续交付。
 func TestPlatformPermissions(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.SetChatAdministrators(-100, http.StatusOK,
@@ -751,6 +773,7 @@ func TestPlatformPermissions(t *testing.T) {
 	}
 }
 
+// TestInvalidUpdateIDReportsFailure 验证缺失有效 update_id 时报告故障并结束接收。
 func TestInvalidUpdateIDReportsFailure(t *testing.T) {
 	var polls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

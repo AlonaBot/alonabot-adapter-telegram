@@ -1,3 +1,8 @@
+// Package action 提供 Telegram v1 平台动作及输入状态、草稿助手。
+//
+// 所有 ID 使用十进制字符串；消息操作传入 message.Ref 句柄。
+// [Call] 保留完整平台结果，[GetChat] 等类型化函数解码常用字段；
+// [Typing] 和 [StreamDraft] 的生命周期由调用者的 context 控制。
 package action
 
 import (
@@ -73,7 +78,7 @@ func SetMessageReaction(c platform.Caller, ref string, params SetMessageReaction
 	return call[bool](c, to, "telegram.set_message_reaction", params, options...)
 }
 
-// 显式句柄绑定的实例随目标传递，避免多账号下用到另一机器人的消息。
+// messageTarget 将显式句柄绑定的实例随目标传递，避免多账号下用到另一机器人的消息。
 func messageTarget(ref string, opts []sdk.SendOption) (string, string, []sdk.SendOption, error) {
 	to, id, instanceID, err := msg.ParseRef(ref)
 	if err != nil {

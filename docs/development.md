@@ -32,6 +32,18 @@ This repository has no `go:generate` entry; edit the owned resources directly.
 
 For documentation and GitHub metadata, check the changed links, YAML and scripts, plus `git diff --check`. In CI, Repository compares the event base SHA with HEAD; docs-only changes skip Go checks. Record actual commands, platform, failures, and unrun checks in the PR.
 
+## Outbound descriptions and read-only checks
+
+`internal/telegram/declarations/` holds platform capabilities (`capabilities.json`), standard format additions (`formats.json`), and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
+
+`formats.go` keeps the base schemas and examples from SDK `StandardFormats()`, then applies resource status, sources, and descriptions. `append_description` includes the leading space that joins it to the standard description; a nonempty `description` replaces the standard description. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants, and fills text limits from `maxTextUTF16`. Each `Descriptor()` decodes resources again, returning independent slices, payloads, and limit pointers. A malformed resource panics before registration with its path and original JSON error.
+
+`Descriptor.Formats` and `Descriptor.Combinations` reach Core through registration. This repository currently declares no outbound message extensions; platform actions and extension events keep Go type bindings and schema inference. For a resource migration, capture complete declarations before editing, compare schemas and examples by JSON semantics, and verify declaration order, dynamic limits, repeat-call independence, and resource parsing failures. Keep new probes in ignored `*_local_test.go` files; run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
+
+Instances implement the optional `adapter.MessageChecker`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `Send`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts generic Markdown to text entities before calling the adapter.
+
+For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp/` and explicitly set an absolute `GOWORK` for every command, selecting this repository and the corresponding Core checkout. Workspace files and local paths stay local; remote validation uses the exact SDK pinned in `go.mod`. The development candidate is `0.4.0-dev.0`, with bilingual notes under `changelog/0.4.0-dev.0/` headed Unreleased. Existing release history is preserved.
+
 ## Source map
 
 - `telegram.go`: public construction entry

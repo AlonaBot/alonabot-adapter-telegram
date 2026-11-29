@@ -32,6 +32,18 @@ alonabot check .
 
 文档和 GitHub 元数据检查改动链接、YAML、脚本及 `git diff --check`。CI 的 Repository 比较事件 base SHA 与 HEAD；纯文档改动跳过 Go 检查。PR 记录实际命令、平台、失败与未运行项。
 
+## 出站描述与只读预检
+
+`internal/telegram/declarations/` 保存平台能力（`capabilities.json`）、标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
+
+`formats.go` 保留 SDK `StandardFormats()` 的基础 Schema 和例子，再从资源补充状态、来源与说明。`append_description` 含与标准说明衔接的前导空格，`description` 非空时替换标准说明。资源中的 `{max_caption_utf16}`、`{max_album_media}` 在装配时从已有 Go 常量填入；文本限额同样由 `maxTextUTF16` 填入。每次 `Descriptor()` 都重新解析资源，返回独立的切片、载荷与限额指针；损坏的资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
+
+`Descriptor.Formats` 和 `Descriptor.Combinations` 随注册提供给 Core。本仓当前没有出站消息扩展声明；平台动作和扩展事件保留 Go 类型绑定与 Schema 推导。资源迁移验证在本地固定改造前的完整声明，按 JSON 语义比对 Schema 与例子，并检查声明顺序、动态限额、重复获取的独立性和资源解析错误路径。新增验证放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
+
+实例实现可选的 `adapter.MessageChecker`。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `Send` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在调用前将通用 Markdown 转为文本实体。
+
+本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。开发候选为 `0.4.0-dev.0`，双语日志位于 `changelog/0.4.0-dev.0/`，标题标注 Unreleased；正式版本历史保留。
+
 ## 源码导航
 
 - `telegram.go`: 公开构造入口

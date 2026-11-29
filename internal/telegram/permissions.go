@@ -86,7 +86,7 @@ func (i *instance) addPlatformPermissions(ctx context.Context, raw json.RawMessa
 			err = errors.New("telegram chat administrators result is not an array")
 		}
 		if err != nil {
-			slog.Warn("get telegram chat administrators failed", "adapter_instance_id", i.id, "chat_id", chat.ID, "error", i.client.safeError(err))
+			slog.Warn("Telegram could not read chat administrators; delivering without platform permissions: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "chat_id", chat.ID, "error", i.client.safeError(err))
 			return nil
 		}
 		cached = administratorCache{fetchedAt: i.now(), members: members}

@@ -100,6 +100,7 @@ func TestCommandMenu(t *testing.T) {
 	}
 }
 
+// TestManualCommandConfig 验证显式关闭的菜单配置覆盖默认值。
 func TestManualCommandConfig(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	request := startRequest(t, server)

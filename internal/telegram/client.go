@@ -24,12 +24,13 @@ const (
 	proxyModeCustom = "custom"
 )
 
+// botClient 组合独立的 HTTP 客户端、请求前缀与脱敏器；创建方负责关闭空闲连接。
 type botClient struct {
 	http     *http.Client
-	base     string
-	fileBase string
+	base     string // 已包含 bot token 的 API 前缀，以 / 结尾。
+	fileBase string // 已包含 bot token 的下载前缀，以 / 结尾。
 	redact   *strings.Replacer
-	proxy    string
+	proxy    string // 仅 custom 模式保存，供已有实例的账号检查复用。
 }
 
 type apiError struct {
@@ -38,11 +39,13 @@ type apiError struct {
 	retryAfter  time.Duration
 }
 
+// Error 返回平台状态与已经脱敏的描述。
 func (e *apiError) Error() string {
 	return fmt.Sprintf("telegram API status %d: %s", e.status, e.description)
 }
 
 func newBotClient(token, base, proxyMode, proxy string) (*botClient, error) {
+	// 1. 验证外部地址并建立当前实例独立的 transport。
 	baseURL, err := url.Parse(base)
 	if err != nil || baseURL.Host == "" || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
 		return nil, errors.New("invalid api_base_url")
@@ -71,6 +74,7 @@ func newBotClient(token, base, proxyMode, proxy string) (*botClient, error) {
 	default:
 		return nil, errors.New("invalid proxy_mode")
 	}
+	// 2. 收集代理凭据的不同表示，避免请求错误把它们带入日志。
 	if proxyURL != nil {
 		replacements = append(replacements, proxyURL.String(), "<redacted>", proxyURL.Host, "<redacted>", proxyURL.Hostname(), "<redacted>")
 		if proxyURL.User != nil {
@@ -83,7 +87,7 @@ func newBotClient(token, base, proxyMode, proxy string) (*botClient, error) {
 			}
 		}
 	}
-	// 禁止跟随外部重定向，避免 Bot 凭证被传给新的 origin。
+	// 3. 禁止跟随外部重定向，避免 Bot 凭证被传给新的 origin。
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	base = strings.TrimRight(base, "/")
 	botPath := "bot" + url.PathEscape(token) + "/"
@@ -128,6 +132,7 @@ func (c *botClient) setFileBase(base, token string) error {
 }
 
 func (c *botClient) multipart(ctx context.Context, method string, params map[string]any, uploads []plannedUpload, writeFile func(context.Context, io.Writer, plannedUpload) error, result any) error {
+	// 1. 写入 goroutine 按需取件；HTTP 请求边读 pipe 边上传。
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reader, body := io.Pipe()
@@ -138,10 +143,11 @@ func (c *botClient) multipart(ctx context.Context, method string, params map[str
 		body.CloseWithError(err)
 		done <- err
 	}()
+	// 2. 请求结束后取消取件并关闭读端，解除 writer 的阻塞，再汇合两端错误。
 	err := c.request(ctx, method, writer.FormDataContentType(), reader, result)
 	cancel()
 	reader.CloseWithError(err)
-	writeErr := <-done
+	writeErr := <-done // 等待写入方退出，避免请求返回后仍继续读取媒体。
 	return errors.Join(err, writeErr)
 }
 
@@ -242,8 +248,13 @@ type sanitizedError struct {
 	cause   error
 }
 
-func (e *sanitizedError) Error() string        { return e.message }
+// Error 返回经过凭据替换的安全文本。
+func (e *sanitizedError) Error() string { return e.message }
+
+// Is 保留原错误链上的取消等判断。
 func (e *sanitizedError) Is(target error) bool { return errors.Is(e.cause, target) }
+
+// Timeout 保留传输错误的超时语义。
 func (e *sanitizedError) Timeout() bool {
 	var timeout interface{ Timeout() bool }
 	return errors.As(e.cause, &timeout) && timeout.Timeout()

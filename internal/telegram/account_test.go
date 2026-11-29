@@ -11,6 +11,7 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// TestAccountCheckRoute 验证受管理会话保护的账号路由、页面声明和上游拒绝响应。
 func TestAccountCheckRoute(t *testing.T) {
 	bot := telegramtest.NewServer(t, "valid-token")
 	bot.SetMe(42, "example_bot")

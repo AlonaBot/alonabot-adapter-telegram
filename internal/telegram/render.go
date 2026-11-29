@@ -172,24 +172,38 @@ func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
 	return result, nil
 }
 
-func renderButtons(buttons msg.ButtonsSegment) (map[string]any, *errcode.Error) {
+// checkButtons 校验布局、标签及 URL 与 CoreToken 互斥，允许选项按钮尚未签发 CoreToken。
+func checkButtons(buttons msg.ButtonsSegment) *errcode.Error {
 	if len(buttons.Rows) == 0 {
-		return nil, invalidPlan("buttons require rows")
+		return invalidPlan("buttons require rows")
 	}
-	rows := make([][]map[string]any, 0, len(buttons.Rows))
 	for _, row := range buttons.Rows {
 		if len(row) == 0 {
-			return nil, invalidPlan("button row must not be empty")
+			return invalidPlan("button row must not be empty")
 		}
-		rendered := make([]map[string]any, 0, len(row))
 		for _, button := range row {
 			if button.Label == "" {
-				return nil, invalidPlan("button label must not be empty")
+				return invalidPlan("button label must not be empty")
 			}
+			if button.URL != "" && button.CoreToken != "" {
+				return invalidPlan("URL button must not include core_token")
+			}
+		}
+	}
+	return nil
+}
+
+func renderButtons(buttons msg.ButtonsSegment) (map[string]any, *errcode.Error) {
+	// 1. 复用预检的布局与标签规则。
+	if err := checkButtons(buttons); err != nil {
+		return nil, err
+	}
+	// 2. 链接按钮保留 URL；选项按钮携带 Core 已签发且长度合规的 token（按字节计）。
+	rows := make([][]map[string]any, 0, len(buttons.Rows))
+	for _, row := range buttons.Rows {
+		rendered := make([]map[string]any, 0, len(row))
+		for _, button := range row {
 			if button.URL != "" {
-				if button.CoreToken != "" {
-					return nil, invalidPlan("URL button must not include core_token")
-				}
 				rendered = append(rendered, map[string]any{"text": button.Label, "url": button.URL})
 				continue
 			}

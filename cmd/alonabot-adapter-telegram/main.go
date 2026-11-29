@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := sdk.RunAdapter(telegram.New()); err != nil {
-		slog.Error("telegram adapter stopped with an error", "error", err)
+		slog.Error("Telegram adapter stopped with an error: "+err.Error(), "error", err)
 		os.Exit(1)
 	}
 }
