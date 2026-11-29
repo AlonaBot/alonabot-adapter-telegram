@@ -60,7 +60,7 @@ Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-调用者为 `sdk/action.Caller`，支持 Handler 的 `*sdk.Context`、`*sdk.AdapterClient` 与后台 `sdk/action.NewClient(ctx)`。聊天和话题取自目标会话；消息操作使用消息句柄，参数中的数字 ID 使用十进制字符串。`action.Call` 返回完整 Bot API `result` JSON 与错误；带类型结果将 ID 读为字符串。成员管理成功会作废管理员缓存。
+调用者为 `sdk/action.Caller`，支持 具备 `CallAction` 的专用 SDK Context、`*sdk.AdapterClient` 与后台 `sdk/action.NewClient(ctx)`。聊天和话题取自目标会话；消息操作使用消息句柄，参数中的数字 ID 使用十进制字符串。`action.Call` 返回完整 Bot API `result` JSON 与错误；带类型结果将 ID 读为字符串。成员管理成功会作废管理员缓存。
 
 `action.Typing(ctx, to, opts...)` 立即发送输入状态并每 4 秒刷新，随 ctx 结束；`action.StreamDraft(ctx, to, draftID, updates, opts...)` 随 `DraftUpdate` 更新私聊草稿，关闭输入后经 `sdk.Send` 正式发送最后内容。`draftID` 为非零十进制字符串；临时草稿使用平台动作，正式消息执行出站 Hook。`SendMessageDraftParams` 同步支持 `can_stop` 与 `keep_on_stop`。
 

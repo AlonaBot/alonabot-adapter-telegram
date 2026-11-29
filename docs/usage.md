@@ -62,7 +62,7 @@ For example, pin the current message in a handler:
 _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-The caller implements `sdk/action.Caller`: handler `*sdk.Context`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
+The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
 
 `action.Typing(ctx, to, opts...)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates, opts...)` updates a private-chat draft from `DraftUpdate` values. When updates closes, it sends the final content through `sdk.Send`. `draftID` is a nonzero decimal string. Temporary drafts use platform actions; the final message runs outbound hooks. `SendMessageDraftParams` also supports `can_stop` and `keep_on_stop`.
 
