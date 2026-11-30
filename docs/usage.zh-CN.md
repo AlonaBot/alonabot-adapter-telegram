@@ -2,7 +2,7 @@
 
 [English](usage.md)
 
-使用 Core v0.3.0 或更高版本。安装后在 Core 添加 Telegram 账号，实例配置由 [adapter_config_schema.json](../adapter_config_schema.json) 声明。
+0.4.0 版本需要 Core v0.5.0 或更高版本。安装后在 Core 添加 Telegram 账号，实例配置由 [adapter_config_schema.json](../adapter_config_schema.json) 声明。
 
 ## 实例配置
 
@@ -39,7 +39,7 @@ Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 {"parts":[{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"image","source":{"https_url":"https://example.com/second.jpg"}},{"type":"text","text":"请选择"},{"type":"buttons","rows":[[{"label":"继续"}]]}]}
 ```
 
-本开发候选需要提供 `DescribeMessage`、`CheckMessage` 的 Core/SDK。只读预检复用真实发送的分组与校验，接受尚未签发 token 的选项按钮。Core 为 `media_ref` 与 `incoming` 填充可信 MIME；决定动画或相册的 MIME 尚未确定时返回 `unknown`。明确违反组合规则时返回 `unsupported` 和带规则名的错误；确定可用时返回 `supported`。预检期间没有媒体取件或平台请求，最终发送保留实际投递结果与错误。
+Core v0.5.0 提供 `DescribeMessage`、`CheckMessage`。只读预检复用真实发送的分组与校验，接受尚未签发 token 的选项按钮。Core 为 `media_ref` 与 `incoming` 填充可信 MIME；决定动画或相册的 MIME 尚未确定时返回 `unknown`。明确违反组合规则时返回 `unsupported` 和带规则名的错误；确定可用时返回 `supported`。预检期间没有媒体取件或平台请求，最终发送保留实际投递结果与错误。
 
 入站 voice 映射为语音，audio 保持文件，animation/video_note 映射为视频，静态 sticker 映射为图片。动画和视频 sticker 保留在原始平台载荷中。群与频道标题、私聊姓名直接填入 `chat_title`。
 

@@ -38,7 +38,7 @@ You can also install directly from the official repository:
 alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-Stable releases require Core v0.3.0 or later. The current source is the `0.4.0-dev.0` development candidate. Its new message checks and incoming reply snapshots require matching Core/SDK support. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/development.md).
+Version `0.4.0` requires Core v0.5.0 or later. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/development.md).
 
 ## Configuration
 

@@ -43,7 +43,7 @@ alonabot check .
 
 实例实现可选的 `adapter.MessageChecker`。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `Send` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在调用前将通用 Markdown 转为文本实体。
 
-本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。开发候选为 `0.4.0-dev.0`，双语日志位于 `changelog/0.4.0-dev.0/`，标题标注 Unreleased；正式版本历史保留。
+本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。`0.4.0` 版本需要 Core v0.5.0 及以上，双语发行说明位于 `changelog/0.4.0/`。
 
 ## 源码导航
 
