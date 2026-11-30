@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+<img src="assets/telegram.svg" alt="Telegram icon" width="96">
+
 # AlonaBot Telegram Adapter
 
 The official Telegram Bot API adapter for AlonaBot. Connect your bot through long polling to send and receive messages and media.
