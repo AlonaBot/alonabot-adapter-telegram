@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+<img src="assets/telegram.svg" alt="Telegram 图标" width="96">
+
 # AlonaBot Telegram 适配器
 
 AlonaBot 官方 Telegram Bot API 适配器，通过长轮询连接机器人，收发消息与媒体。

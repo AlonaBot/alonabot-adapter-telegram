@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <!-- Telegram 平台蓝 -->
+    <linearGradient id="telegramGradient" x1="64" y1="0" x2="64" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2AABEE"/>
+      <stop offset="1" stop-color="#229ED9"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#telegramGradient)"/>
+  <!-- 纸飞机 -->
+  <path d="M27 61.5L91.5 36.6C94.6 35.4 97.3 37.3 96.3 41.9L85.4 93.3C84.6 96.9 82.4 97.8 79.4 96.1L62.8 83.9L54.8 91.6C53.9 92.5 53.2 93.2 51.6 93.2L52.7 76.3L83.4 48.6C84.7 47.4 83.1 46.8 81.4 47.9L43.4 71.8L27.1 66.7C23.6 65.6 23.5 63.2 27 61.5Z" fill="#FFFFFF"/>
+</svg>
