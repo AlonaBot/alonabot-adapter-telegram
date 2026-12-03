@@ -159,6 +159,7 @@ func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
 		}
 		units += length
 	}
+
 	// 2. 在产生请求前拒绝超限；保留原文字和实体，不截断。
 	if units == 0 || units > maxTextUTF16 {
 		return nil, invalidPlan("telegram text exceeds UTF-16 length limits")
@@ -198,6 +199,7 @@ func renderButtons(buttons msg.ButtonsSegment) (map[string]any, *errcode.Error) 
 	if err := checkButtons(buttons); err != nil {
 		return nil, err
 	}
+
 	// 2. 链接按钮保留 URL；选项按钮携带 Core 已签发且长度合规的 token（按字节计）。
 	rows := make([][]map[string]any, 0, len(buttons.Rows))
 	for _, row := range buttons.Rows {

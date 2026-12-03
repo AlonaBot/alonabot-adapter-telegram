@@ -248,6 +248,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, method stri
 		}
 	}
 	s.mu.Unlock()
+
 	// 2. 故障发生在写出响应前，调用记录仍保留。
 	if fault.drop {
 		conn, _, err := w.(http.Hijacker).Hijack()

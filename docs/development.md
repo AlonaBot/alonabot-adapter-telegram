@@ -15,6 +15,8 @@ The existing GORM dependency uses upstream releases pinned in `go.mod`.
 
 ## Verify a change
 
+The root [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) runs `gofmt -w` and Core's [comment check](https://github.com/AlonaBot/AlonaBot/blob/main/scripts/commentcheck/main.go) on staged Go files at commit time (`-fix` corrects blank lines around step comments and reports numbering and doc-comment wording problems), then `golangci-lint run`. After installing [pre-commit](https://pre-commit.com/) and golangci-lint, run `pre-commit install` once in the repository root. When a hook modifies files the commit stops; review the changes, stage them and commit again. CI runs the same checks.
+
 Select checks by the affected behavior. CI runs the following Go checks for Go, dependency, and CI gate changes; component resources and checking workflows also trigger `alonabot check .`.
 
 ```fish
@@ -52,4 +54,4 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 - `plugin.yaml`: component identity and packaging
 - `action/`, `event/`, `perm/`, `telegramtest/`: typed platform API, permissions, and local Bot API simulator
 
-[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
+[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)

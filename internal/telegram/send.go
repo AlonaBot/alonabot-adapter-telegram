@@ -28,12 +28,14 @@ func (i *instance) Send(ctx context.Context, to string, chain msg.Chain) (*msg.S
 	if safe != nil {
 		return result, safe
 	}
+
 	// 1. 先列出全部计划步骤，失败后的未尝试操作仍保留在回执中。
 	for index, operation := range plan.operations {
 		result.PartResults = append(result.PartResults, msg.PartResult{PartIndex: uint32(index), SegmentIndexes: operation.segmentIndexes, Status: msg.PartNotAttempted})
 	}
 	for index, operation := range plan.operations {
 		part := &result.PartResults[index]
+
 		// 2. 到达当前操作才分块读取并上传 Core token 媒体；
 		// inline_base64 已在规划阶段完整解码并保存在 plannedUpload.content 中。
 		i.usedSendCapabilities(result, operation)
@@ -73,6 +75,7 @@ func (i *instance) Send(ctx context.Context, to string, chain msg.Chain) (*msg.S
 			part.Error = safe
 			break
 		}
+
 		// 3. 保留所有已确认 ID；零 ID 只记录平台已接受的事实。
 		part.Status = msg.PartAccepted
 		for _, message := range messages {

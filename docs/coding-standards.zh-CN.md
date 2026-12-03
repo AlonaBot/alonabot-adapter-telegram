@@ -2,7 +2,7 @@
 
 [English](coding-standards.md)
 
-本文同步自 [Core 编码规范](https://github.com/AlonaBot/AlonaBot/blob/main/docs/coding-standards.zh-CN.md)，规则与 Core 一致；Core 修改规范时同步更新本文。只约束 Core 的条目和本仓的补充见文末[本仓差异](#本仓差异)。贡献流程见[贡献指南](../CONTRIBUTING.zh-CN.md)，命令见[开发指南](development.zh-CN.md)。
+本文同步自 [Core 编码规范](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/standards/README.md)，规则与 Core 一致；Core 修改规范时同步更新本文。只约束 Core 的条目和本仓的补充见文末[本仓差异](#本仓差异)。贡献流程见[贡献指南](../CONTRIBUTING.zh-CN.md)，命令见[开发指南](development.zh-CN.md)。
 
 ## 风格基线
 
@@ -11,22 +11,9 @@
 - 代码要让只有 Go 基础的工程师也能读懂：清楚优先于简短，不炫技，不为将来可能的需求预留抽象。
 - 使用 `go.mod` 指定的 Go 版本和 `gofmt`。
 
-## 命名与术语
+## 命名
 
-名字沿用指南和协议定义中的领域术语，让读代码的人能对上文档中的概念。
-
-| 术语 | 含义 |
-| --- | --- |
-| Core / 插件（Plugin） | 宿主进程 / 独立进程运行的插件 |
-| Adapter、Adapter 实例（Instance） | 平台适配器 / 一个已配置的平台账号接入 |
-| Session | Core 与一个插件进程之间的一次认证连接 |
-| Generation（代次） | 插件程序、配置与数据的一次已提交组合 |
-| Target、Actor | 发送目标 / 事件触发者，定义见 [identity.proto](https://github.com/AlonaBot/AlonaBot/blob/main/contracts/proto/alonabot/v1/identity.proto) |
-| Route、Handler、Hook | 插件注册的路由 / 处理函数 / 收发前后的拦截点 |
-| MessageChain、Segment | 一次逻辑发送的消息 / 其中的片段 |
-| MediaRef、IncomingMedia、Grant | 已上传媒体的引用 / 入站媒体描述 / 签发给其他 Session 的读权限 |
-| Pending、Active | 待激活的配置或代次 / 当前生效的代次 |
-| Budget、Deadline | 准入字节预算 / 绝对截止时刻 |
+领域概念的名字以 Core 的[术语表](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/concepts/glossary.md)为准，让读代码的人能对上文档中的概念；代码、注释和文档都用表中的叫法。
 
 - 新概念先在相关指南或协议定义中确定名字，再进入代码。同一个概念在全项目只用一个名字，不混用同义词。
 - 不用含糊的通用词做名字或后缀：`Kind`、`Type`（作为万能区分字段时）、`Info`、`Data`、`Item`、`Object`、`Manager`、`Helper`、`Util`、`Common`、`Misc`、`Impl`。改用说明具体角色的词，例如 `Phase`、`Mode`、`Source`、`Status`、`Registry`、`Store`。
@@ -52,7 +39,7 @@
 
 ## 日志用默认 Logger，依赖显式传递
 
-Core 进程只有一个日志出口，使用 Go 标准库 `log/slog`，字段、格式和级别见[日志说明](https://github.com/AlonaBot/AlonaBot/blob/main/docs/management-api.zh-CN.md#core-设置与-http-入口)。
+Core 进程只有一个日志出口，使用 Go 标准库 `log/slog`，字段、格式和级别见[日志说明](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/reference/management/settings.md#core-设置与-http-入口)。
 
 - 每条日志正文写成可独立读懂的句子，DEBUG 也遵循同一规则：明确组件或路由、动作和结果，失败或状态变化时交代原因。结构化字段用于筛选与 Trace 关联，阅读正文就能理解发生了什么。例如写 `Component rollpig changed from ACTIVE to QUIESCING: idle timeout`，避免只写泛化的状态变化标题再附字段。摘要遵守消息正文、凭据等敏感信息的保护规则。
 - `cmd/alonabot` 在 `logging.Open` 成功后立即调用 `slog.SetDefault(out.Logger())`，然后再构造 Core 组件。`internal/core` 下的包在记录处调用 `slog.Info`、`slog.Warn`、`slog.Error`、`slog.With` 等包函数；不在构造函数、结构字段或包级变量里保存 `slog.Default()` 或它的 `With` 结果。
@@ -135,11 +122,11 @@ type Budget struct { ... }
 func (b *Budget) Reserve(n int64) bool
 ```
 
-不要写成「X 是……」的定义句，也不要用「该函数」「此方法」「用于」这类开头：
+函数和方法的注释写行为，不写成「X 是……」的定义句。类型、常量和变量可以用一句定义说清它代表什么，例如「Staged 是通过预检、仍在暂存目录中的安装包」。任何文档注释都不用「该函数」「此方法」「用于」这类开头：
 
 ```go
-// Budget 是 Core 全局载荷预算。   ← 不这样写
 // Reserve 是占用预算的函数。      ← 不这样写
+// 用于占用预算。                 ← 不这样写
 ```
 
 私有函数和方法在名字与签名已经说清楚时不必写注释；有前置条件、调用顺序要求或不明显的取舍时再写。
@@ -164,19 +151,27 @@ type Budget struct {
 
 ### step 注释
 
-函数里有几个明确的阶段时，在每段逻辑前用 `// 1. ...`、`// 2. ...` 写出这一段的目的或顺序要求。编号的是阶段，不是语句；简单函数、getter 和转发函数不编号。注释紧贴它描述的代码段，不在函数开头写一份目录；调整逻辑时同步改编号。
+函数里有几个明确的阶段时，在每段逻辑前用 `// 1. ...`、`// 2. ...` 写出这一段的目的或顺序要求。编号的是阶段，不是语句；简单函数、getter 和转发函数不编号。注释紧贴它描述的代码段，不在函数开头写一份目录；调整逻辑时同步改编号。编号从 1 起逐一递增；分支或回调里另起一组时从 1 重新开始，回调也可以接着外层的编号写，例如事务回调里的后续步骤。
 
 ```go
 func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 	// 1. 计算有效期限：取请求期限与 ctx 期限中较早者。
 	...
+
 	// 2. 先占准入预算，不足时立即失败，不排队等待。
 	...
+
 	// 3. 等待响应；ctx 结束时先返回，再尽力通知对端取消。
 	select { // 两个分支谁先到就用谁
 	...
 }
 ```
+
+### 空行与分块
+
+- 函数体里做不同事情的语句组之间空一行，无论有没有注释；同一件事的语句保持相邻，例如赋值与紧跟的 `if err != nil`。
+- step 注释和说明一段代码的注释紧贴代码，中间不空行。注释前空一行；上一行以 `{`、`(` 或标签冒号（`case`、`default`、goto 标签）结尾时不空行。
+- 一大组用途相同的顶层声明可以用 `//region <摘要>` 与 `//endregion` 包起来供 IDE 折叠，摘要写这一组覆盖什么。标记与文档注释或声明之间空一行，避免被当作文档注释。函数体内用 step 注释分段，不用 region。
 
 ### 让基础工程师读得懂
 
@@ -196,7 +191,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 - **集成测试**通过组件的公开入口驱动真实的协作方，例如真实的插件进程、两端都是真实代码的 Session 连接、真实的 SQLite、真实的文件系统和系统锁。外部平台可以用仓库提供的模拟服务替代（例如内存 Adapter、本地 Bot API 模拟服务），但不能用假实现替换仓库里的其他组件。
 - **协议编号检查**只有 `contracts/wirespec_test.go`，用来防止误改协议字段号和枚举值。
 - **不提交绑定 SDK API 的测试**：`sdk/` 不提交测试；`internal/core/supervisor/` 只保留 `supervisor_test.go`，其中不依赖 SDK API；不新增 `testdata` 测试插件。这些验证写在 `*_local_test.go`，结果写进 PR。
-- **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试，场景只放规格要求的主路径和只有跨进程才会暴露的失败。多列测试时，在 PR 正文写明理由。其余分项用本地测试取证，按[开发指南](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development.zh-CN.md#验证改动)记录实际输入、命令、平台与结果。
+- **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试，场景只放规格要求的主路径和只有跨进程才会暴露的失败。多列测试时，在 PR 正文写明理由。其余分项用本地测试取证，按[开发指南](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/development/verification.md#验证改动)记录实际输入、命令、平台与结果。
 - 单元测试、边界穷举、回归复现和临时测试，写在包目录下以 `_local_test.go` 结尾的文件里。这类文件已被 `.gitignore` 忽略，写多少都可以，不会被提交。不在 Go 包内的一次性脚本放在 `tmp/test/`。
 - **前端**：CI 不跑前端，提交的前端测试没有门禁。纯函数的测试（Schema 解析、patch 构造、API 客户端的请求格式）写在以 `.local.test.ts` 或 `.local.test.tsx` 结尾的文件里，它们已被 `.gitignore` 忽略，vitest 的默认匹配也能运行它们。`npm run test` 使用 `vitest run --passWithNoTests`，没有本地测试的检出也能通过。
 - 提交的集成测试要对应规格中的行为或 V 编号：同类情况合并成表驱动测试，不为 getter、构造函数或显而易见的分支写测试。
@@ -205,7 +200,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 ## 如何应用和审查
 
 - 新增文件完整遵守以上规则。修改已有文件时，补齐本次触及部分的注释；全库补齐是独立任务，不夹带在功能改动里。
-- `gofmt`、编译和生成一致性由工具检查；命名、注释和测试范围由审查者按本文件与 上文注释规则 检查。CI 通过不代表这些规则自动满足。
+- `gofmt`、[注释检查](https://github.com/AlonaBot/AlonaBot/blob/main/scripts/commentcheck/main.go)、编译和生成一致性由工具检查，注释检查覆盖 step 注释的编号与空行、函数和方法的文档注释不写「X 是……」定义句、文档注释不以「用于」等开头、导出声明的文档注释以标识符开头；命名、注释和测试范围由审查者按本文件与 上文注释规则 检查。CI 通过不代表这些规则自动满足。
 - 只改注释时，检查内容、格式和引用即可。涉及 `go:generate`、build tag 等会被工具读取的注释时，验证实际的使用方。
 
 ## 本仓差异

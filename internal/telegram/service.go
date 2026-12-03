@@ -53,6 +53,7 @@ func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) 
 	if received.ThreadID != nil {
 		thread = strconv.FormatInt(*received.ThreadID, 10)
 	}
+
 	// 2. 仅映射已声明的服务事件，数字 ID 在这里转换为插件侧字符串。
 	var payload any
 	switch name {
@@ -98,6 +99,7 @@ func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) 
 	default:
 		return nil, true, nil
 	}
+
 	// 3. 绑定原消息的 Actor、会话与话题，载荷按声明类型编码。
 	encoded, err := json.Marshal(payload)
 	if err != nil {

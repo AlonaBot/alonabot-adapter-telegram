@@ -40,6 +40,7 @@ func (i *instance) addPlatformPermissions(ctx context.Context, raw json.RawMessa
 	if err := json.Unmarshal(raw, &update); err != nil {
 		return err
 	}
+
 	// 1. 成员变更先作废缓存，未产生标准事件的变更也生效。
 	for _, member := range []*membershipUpdate{update.MyChatMember, update.ChatMember} {
 		if member != nil {
@@ -74,6 +75,7 @@ func (i *instance) addPlatformPermissions(ctx context.Context, raw json.RawMessa
 	if !hasActor {
 		return nil
 	}
+
 	// 2. 同一 update 共用一次获取结果；失败只诊断，不缓存或阻止交付。
 	cached, ok := i.administrators[chat.ID]
 	if !ok || i.now().Sub(cached.fetchedAt) > administratorCacheDuration {
@@ -92,6 +94,7 @@ func (i *instance) addPlatformPermissions(ctx context.Context, raw json.RawMessa
 		cached = administratorCache{fetchedAt: i.now(), members: members}
 		i.administrators[chat.ID] = cached
 	}
+
 	// 3. 只写入平台直接给出的权限，隐含关系留给 Core 展开。
 	for _, event := range events {
 		if event.Actor == nil {

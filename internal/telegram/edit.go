@@ -34,6 +34,7 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 			result.CapabilitiesUsed = append(result.CapabilitiesUsed, capability)
 		}
 	}
+
 	// 2. 提交唯一一次请求，沿用发送的明确拒绝和未知结果分类。
 	var message sentMessage
 	err := i.client.call(ctx, "editMessageText", params, &message)
@@ -50,6 +51,7 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 		partResult.Error = safe
 		return result, safe
 	}
+
 	// 3. 确认成功保留原 ID；返回消息的 date 属于原发送时间，不作为编辑接受时间。
 	result.Status, partResult.Status = msg.SendAccepted, msg.PartAccepted
 	result.PlatformMessageIDs = []string{platformMessageID}
@@ -69,6 +71,7 @@ func buildEditParams(to string, platformMessageID string, chain msg.Chain) (map[
 	if !ok {
 		return nil, invalidPlan("telegram edit requires a decimal message ID")
 	}
+
 	// 2. 仅接受一段文本与可选按钮，复用发送渲染。
 	var text msg.Segment
 	var markup map[string]any

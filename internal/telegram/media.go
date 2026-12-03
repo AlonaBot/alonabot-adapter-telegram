@@ -148,6 +148,7 @@ func (i *instance) ReadPlatformFile(ctx context.Context, fileID string, offset u
 	if err != nil {
 		return nil, offset, false, i.client.safeError(err)
 	}
+
 	// 2. 请求精确范围；206 的总大小用于判断 EOF，避免相邻分块重复传输。
 	if requested > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, offset+requested-1))
@@ -201,6 +202,7 @@ func (i *instance) ReadPlatformFile(ctx context.Context, fileID string, offset u
 	if response.ContentLength > maxDownloadSize {
 		return nil, offset, false, downloadUnsupported()
 	}
+
 	// 3. 平台忽略 Range 返回 200 时，沿用流式跳过前缀和一个字节的 EOF 探测。
 	if _, err := io.CopyN(io.Discard, response.Body, int64(offset)); err != nil {
 		if err == io.EOF {

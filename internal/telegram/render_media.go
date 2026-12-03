@@ -75,6 +75,7 @@ func renderMedia(segment msg.Segment, index uint32) (map[string]any, *plannedUpl
 		result["caption"] = caption
 	}
 	result["type"] = kind
+
 	// 2. 平台文件和 URL 直接引用；内联字节或 Core 令牌生成 multipart 上传描述。
 	switch {
 	case source.PlatformFile != "":
@@ -126,6 +127,7 @@ func checkMedia(segment msg.Segment) ([]byte, *errcode.Error) {
 	if utf16Length(caption) > maxCaptionUTF16 {
 		return nil, invalidPlan("telegram caption exceeds UTF-16 length limit")
 	}
+
 	// 2. 校验 URL 或内联编码；引用来源仅使用 Core 已授权的元数据。
 	switch {
 	case source.PlatformFile != "", source.MediaRef != "", source.Incoming != nil:

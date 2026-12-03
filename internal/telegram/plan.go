@@ -104,6 +104,7 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 	if len(content) == 0 {
 		return nil, invalidPlan("chain requires sendable content")
 	}
+
 	// 2. 合并邻接文本与相册；记录未知 MIME 对后续分组的影响。
 	lastUncertain := false
 	for start := 0; start < len(content); {
@@ -129,6 +130,7 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 		lastUncertain = uncertain
 		start = end
 	}
+
 	// 3. 末组确定为相册时拒绝按钮；分组尚未确定则保留 unknown。
 	last := topology.groups[len(topology.groups)-1]
 	if buttonsIndex >= 0 && last.end-last.start > 1 && isAlbum(content[last.start]) && !lastUncertain {
@@ -147,6 +149,7 @@ func buildSendPlan(to string, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	}
 	content, indexes, common := topology.content, topology.indexes, topology.common
 	plan := &sendPlan{}
+
 	// 2. 按组渲染平台参数和上传描述，取件留给 Send。
 	for _, group := range topology.groups {
 		start, end := group.start, group.end
@@ -215,6 +218,7 @@ func buildSendPlan(to string, chain msg.Chain) (*sendPlan, *errcode.Error) {
 		operation.segmentIndexes = slices.Clone(indexes[start:end])
 		plan.operations = append(plan.operations, operation)
 	}
+
 	// 3. 引用归首步，按钮归末步；相册按钮在首发前拒绝。
 	if topology.referenceIndex >= 0 {
 		plan.operations[0].params["reply_parameters"] = topology.reply

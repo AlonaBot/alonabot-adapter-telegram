@@ -37,6 +37,7 @@ func messageFormats() []msg.MessageFormat {
 	if err := json.Unmarshal(formatsJSON, &declarations); err != nil {
 		panic(fmt.Errorf("decode declarations/formats.json: %w", err))
 	}
+
 	// 2. SDK 继续拥有标准格式、Schema 和例子，Go 常量提供运行时共用限额。
 	formats := msg.StandardFormats()
 	for index := range formats {

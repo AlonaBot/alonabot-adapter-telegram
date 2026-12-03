@@ -24,6 +24,7 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerStop(t, running)
+
 	// 2. 发送引用、相册、正文和已签发按钮组成的完整消息链。
 	chain := msg.Chain{
 		msg.Quote(msg.Ref("telegram:-123", "42", "")),
@@ -36,6 +37,7 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 	if safe != nil || result.Status != msg.SendAccepted || len(result.PartResults) != 2 {
 		t.Fatalf("send: result=%+v error=%v", result, safe)
 	}
+
 	// 3. 核对投递顺序、引用与按钮归属，以及原片段下标和全部平台 ID。
 	requests := server.Requests()
 	if len(requests) != 2 || requests[0].Method != "sendMediaGroup" || requests[1].Method != "sendMessage" {

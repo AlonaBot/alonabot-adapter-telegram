@@ -81,6 +81,7 @@ func TestSendPlan(t *testing.T) {
 				segment := msg.TextSegment{Text: "bad", Format: msg.FormatMarkdown, Entities: []msg.TextEntity{{Type: msg.EntityBold, LengthUTF16: 3}}}
 				message = append(message, segment)
 			}
+
 			// 2. 经实例发送完整链，读取实际 Bot API 请求与部分回执。
 			target := msg.SID(AdapterID, "-123", "")
 			result, safe := running.Send(context.Background(), target, message)
@@ -88,6 +89,7 @@ func TestSendPlan(t *testing.T) {
 			if result == nil || result.Session != target || result.AdapterInstanceID != "send-instance" {
 				t.Fatalf("result target: %v", result)
 			}
+
 			// 3. 预检错误须零副作用；发送故障须保留已尝试与未尝试步骤。
 			if scenario != "accepted" && scenario != "second rejected" && scenario != "first unknown" {
 				if safe == nil || safe.Code != expectedCode || result.Status != msg.SendRejected || len(result.PartResults) != 0 || len(requests) != 0 || core.reads != 0 {

@@ -279,6 +279,7 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	timer := time.NewTimer(time.Duration(request.Timeout) * time.Second)
 	defer timer.Stop()
+
 	// 2. 有数据立即返回；无数据等更新、取消或 timeout，避免忙轮询。
 	for {
 		s.mu.Lock()
