@@ -91,6 +91,7 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 		}
 		commands = append(commands, botCommand{Name: command.Name, Description: command.Description})
 	}
+
 	// 2. 同一 scope 和语言整份覆盖，只以平台 true 作为接受回执。
 	params["commands"] = commands
 	var accepted bool

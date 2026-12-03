@@ -116,6 +116,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 			return nil, invalidPlan("unsupported draft parse_mode")
 		}
 	}
+
 	// 2. 仅输入状态和草稿携带话题；回应与文本实体按 Bot API 边界验证。
 	if method == "sendChatAction" || method == "sendMessageDraft" {
 		if thread != "" {
@@ -168,6 +169,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 			}
 		}
 	}
+
 	// 3. 保留平台原始结果，成员管理成功后作废接收侧共用的权限缓存。
 	var result json.RawMessage
 	if err := i.client.call(ctx, method, params, &result); err != nil {

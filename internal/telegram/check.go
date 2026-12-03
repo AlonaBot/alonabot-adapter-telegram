@@ -27,6 +27,7 @@ func (*instance) CheckMessage(ctx context.Context, to string, chain msg.Chain) (
 	if safe != nil {
 		return msg.SupportUnsupported, safe
 	}
+
 	// 2. 检查各组内容的可渲染性；媒体只检查已有来源参数，不取件。
 	for _, group := range topology.groups {
 		content := topology.content[group.start:group.end]

@@ -127,6 +127,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 			a.mu.Unlock()
 		}
 	}()
+
 	// 2. 验证账号与 webhook；启动失败时释放实例槽。
 	me, err := client.getMe(ctx)
 	if err != nil {
@@ -143,6 +144,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 	if webhook.URL != "" {
 		return nil, &sdk.Error{Code: errcode.FailedPrecondition, Message: "telegram webhook is already configured"}
 	}
+
 	// 3. Start 的 RPC 结束不取消实例；循环与 Stop 单独拥有其 context。
 	receiveContext, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	a.mu.Lock()
@@ -218,6 +220,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 		if ctx.Err() != nil {
 			return
 		}
+
 		// 2. 凭证或 owner 冲突上报后退出；其他拉取错误交给退避阶段。
 		if err != nil {
 			var api *apiError
@@ -250,6 +253,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 		if ctx.Err() != nil {
 			return
 		}
+
 		// 4. Core 确认失败保留旧游标并退避；无法定位的 update 上报后退出。
 		if err != nil {
 			if errors.Is(err, errInvalidUpdateID) {
@@ -276,6 +280,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 			continue
 		}
 		backoff = initialReceiveBackoff
+
 		// 5. 当前 long poll 已结束；先持久化轮次，再发起新的请求。
 		now := i.now()
 		if now.UnixMilli()-max(saved.RoundStartUnixMS, saved.LastAcceptedUnixMS) >= receiveRoundDuration.Milliseconds() {
@@ -327,6 +332,7 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 		slog.Warn("Telegram skipped a malformed update: "+i.client.safeError(err).Error(), "adapter_instance_id", i.id, "update_id", *update.ID, "error", i.client.safeError(err))
 		events = nil
 	}
+
 	// 2. 无法标准化或不支持的 update 仅推进游标，保存失败仍按旧游标重拉。
 	if len(events) == 0 {
 		if err := i.save(ctx, nil, next); err != nil {
@@ -334,6 +340,7 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 		}
 		return next, nil
 	}
+
 	// 3. 一个 update 的全部事件完成前，Core 仍保存旧游标以便重拉。
 	next.LastAcceptedUnixMS = i.now().UnixMilli()
 	for n, event := range events {

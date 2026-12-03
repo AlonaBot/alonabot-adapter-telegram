@@ -125,6 +125,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 	if err := json.Unmarshal(raw, &update); err != nil {
 		return nil, err
 	}
+
 	// 1. 一个 Telegram Message 保持一个事件，不聚合相册。
 	received := update.Message
 	if received == nil {
@@ -167,6 +168,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 		i.source(event, update.ID, raw)
 		return []*msg.Event{event}, nil
 	}
+
 	// 2. 成员事件的 Actor 来自操作人，payload 来自被操作成员。
 	member := update.MyChatMember
 	if member == nil {
@@ -188,6 +190,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 		i.source(event, update.ID, raw)
 		return []*msg.Event{event}, nil
 	}
+
 	// 3. 同一个 reaction update 可以新增多项，每项形成一个 reaction.added。
 	var events []*msg.Event
 	if reaction := update.Reaction; reaction != nil {
@@ -285,6 +288,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 	if err != nil {
 		return nil, err
 	}
+
 	// 2. 引用始终保留实际句柄；仅同会话且内容链非空时附快照，异话题的 Snapshot 留空。
 	if reply := received.Reply; reply != nil {
 		reference := msg.ReferenceSegment{Ref: msg.Ref(reply.session(), strconv.FormatInt(reply.ID, 10), i.id)}
@@ -308,6 +312,7 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 		}
 		chain = append(chain, reference)
 	}
+
 	// 3. 平台消息与事件 payload 共用同一条链，保持普通消息和编辑事件的读取一致。
 	platformID := strconv.FormatInt(received.ID, 10)
 	event.Message = &msg.PlatformMessage{PlatformMessageID: platformID, Chain: chain, MediaGroupID: deref(received.MediaGroupID)}
@@ -360,6 +365,7 @@ func (i *instance) messageChain(received *telegramMessage) (msg.Chain, bool, err
 		}
 		chain = msg.Chain{segment}
 	}
+
 	// 2. 媒体保留入站来源描述，交 Core 登记和授权，归一化期间不取件。
 	if media := received.mediaSegment(); media != nil {
 		// caption 随媒体片段交付，避免同时形成重复的文本回复。

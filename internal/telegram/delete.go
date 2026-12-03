@@ -34,6 +34,7 @@ func (i *instance) Delete(ctx context.Context, to string, platformMessageIDs []s
 		}
 		ids[n] = parsed
 	}
+
 	// 2. 按 Bot API 批量上限顺序撤回；失败时后续批次保持未尝试。
 	for start := 0; start < len(ids); start += maxDeleteMessages {
 		end := min(start+maxDeleteMessages, len(ids))

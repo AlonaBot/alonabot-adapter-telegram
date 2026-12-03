@@ -74,6 +74,7 @@ func newBotClient(token, base, proxyMode, proxy string) (*botClient, error) {
 	default:
 		return nil, errors.New("invalid proxy_mode")
 	}
+
 	// 2. 收集代理凭据的不同表示，避免请求错误把它们带入日志。
 	if proxyURL != nil {
 		replacements = append(replacements, proxyURL.String(), "<redacted>", proxyURL.Host, "<redacted>", proxyURL.Hostname(), "<redacted>")
@@ -87,6 +88,7 @@ func newBotClient(token, base, proxyMode, proxy string) (*botClient, error) {
 			}
 		}
 	}
+
 	// 3. 禁止跟随外部重定向，避免 Bot 凭证被传给新的 origin。
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	base = strings.TrimRight(base, "/")
@@ -143,6 +145,7 @@ func (c *botClient) multipart(ctx context.Context, method string, params map[str
 		body.CloseWithError(err)
 		done <- err
 	}()
+
 	// 2. 请求结束后取消取件并关闭读端，解除 writer 的阻塞，再汇合两端错误。
 	err := c.request(ctx, method, writer.FormDataContentType(), reader, result)
 	cancel()

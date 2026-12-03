@@ -64,6 +64,7 @@ func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
 	if input.ProxyMode == "" {
 		input.ProxyMode = proxyModeNone
 	}
+
 	// 2. 编辑已有账号时，从激活实例复用页面未回显的自定义代理。
 	if input.ProxyMode == proxyModeCustom && input.Proxy == "" {
 		a.mu.Lock()
@@ -76,6 +77,7 @@ func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+
 	// 3. 独立客户端只验证 getMe，响应沿用 WebUI 的管理会话状态约定。
 	client, err := newBotClient(input.Token, input.APIBaseURL, input.ProxyMode, input.Proxy)
 	if err != nil {
