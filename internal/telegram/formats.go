@@ -24,11 +24,11 @@ var combinationsJSON []byte
 
 // formatDeclaration 仅补充平台支持信息；基础 Schema 与例子由 SDK 生成。
 type formatDeclaration struct {
-	Name              string            `json:"name"`
-	Status            msg.SupportStatus `json:"status"`
-	Description       string            `json:"description"`        // 非空时替换 SDK 说明。
-	AppendDescription string            `json:"append_description"` // 保留前导空格，与 SDK 说明直接拼接。
-	Sources           []string          `json:"sources"`
+	Name              string                `json:"name"`
+	Status            msg.SupportStatus     `json:"status"`
+	Description       string                `json:"description"`        // 非空时替换 SDK 说明。
+	AppendDescription string                `json:"append_description"` // 保留前导空格，与 SDK 说明直接拼接。
+	Sources           []msg.MediaSourceName `json:"sources"`
 }
 
 func messageFormats() []msg.MessageFormat {

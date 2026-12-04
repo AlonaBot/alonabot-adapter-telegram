@@ -1,6 +1,6 @@
 // Package perm 提供 Telegram 会话平台权限的名称。
 //
-// 插件以 sdk.PermissionName(perm.ChatAdmin) 等方式引用这些常量；
+// 插件以 permission.PermissionName(perm.ChatAdmin) 等方式引用这些常量；
 // 本包不链接 Adapter 运行时代码。权限与隐含关系见 CONTRACTS §8。
 package perm
 

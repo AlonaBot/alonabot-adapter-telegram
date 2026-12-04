@@ -64,7 +64,7 @@ _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{
 
 The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
 
-`action.Typing(ctx, to, opts...)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates, opts...)` updates a private-chat draft from `DraftUpdate` values. When updates closes, it sends the final content through `sdk.Send`. `draftID` is a nonzero decimal string. Temporary drafts use platform actions; the final message runs outbound hooks. `SendMessageDraftParams` also supports `can_stop` and `keep_on_stop`.
+`action.Typing(ctx, to, opts...)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates, opts...)` updates a private-chat draft from `DraftUpdate` values. When updates closes, it sends the final content through `send.Send`. `draftID` is a nonzero decimal string. Temporary drafts use platform actions; the final message runs outbound hooks. `SendMessageDraftParams` also supports `can_stop` and `keep_on_stop`.
 
 ## Typed events
 
@@ -78,7 +78,7 @@ The adapter implements `adapter.CommandMenuController`. `SetCommandMenu`, `GetCo
 
 Automatic mode displays only commands explicitly marked with `CommandBuilder.Menu()`. Core manages visibility, permissions, Profile, prefixes, language, ownership, and lifecycle. The first message in a new chat and joining a group trigger asynchronous publication. Forum topics share the chat menu. The global `default` menu stays empty.
 
-For manual operation, set `auto_sync_commands=false`, subscribe to `sdk.CommandMenuReady`, then call `sdk/command.Set`, `Get`, `Delete`, or `Status` after readiness. `Sync` reprocesses synchronization or mode-switch errors. Each position consists of account, scope, and language:
+For manual operation, set `auto_sync_commands=false`, subscribe to `CommandMenuReady` from `sdk/event`, then call `sdk/command.Set`, `Get`, `Delete`, or `Status` after readiness. `Sync` reprocesses synchronization or mode-switch errors. Each position consists of account, scope, and language:
 
 - `chat`: provide `ChatID`.
 - `chat_administrators`: provide `ChatID`.
