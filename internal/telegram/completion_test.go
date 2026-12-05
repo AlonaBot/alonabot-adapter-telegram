@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -219,7 +219,7 @@ type instanceActionCaller struct {
 }
 
 // CallAction 将公开动作函数桥接到已启动实例，保留原始结果及平台错误。
-func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sdk.SendOption) (json.RawMessage, error) {
+func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sendapi.Option) (json.RawMessage, error) {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, err
