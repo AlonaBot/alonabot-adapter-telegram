@@ -31,7 +31,7 @@ end
 alonabot check .
 ```
 
-This repository has no `go:generate` entry; edit the owned resources directly.
+Edit the embedded declarations and account page directly. Run `alonabot build .` with the CLI built from the matching SDK to generate the SDK runtime resources and build the component.
 
 For documentation and GitHub metadata, check the changed links, YAML and scripts, plus `git diff --check`. In CI, Repository compares the event base SHA with HEAD; docs-only changes skip Go checks. Record actual commands, platform, failures, and unrun checks in the PR.
 
@@ -41,7 +41,7 @@ For documentation and GitHub metadata, check the changed links, YAML and scripts
 
 `Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `maxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
 
-The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendChain` preserves whole-chain planning and physical receipts, and typed single-segment senders share that implementation. This repository currently declares no outbound message extensions. The public constructor retains `HTTPProvider`; account configuration routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
+The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendChain` preserves whole-chain planning and physical receipts, and typed single-segment senders share that implementation. This repository currently declares no outbound message extensions. The public constructor retains `adapter.HTTPRegistrar`, which uses `web.Register` at each session startup to register the account check route and the `web.PageInstanceConfig` page. The routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
 
 Instances register read-only checking through `Registry.WithCheck`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `SendChain`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts generic Markdown to text entities before calling the adapter.
 

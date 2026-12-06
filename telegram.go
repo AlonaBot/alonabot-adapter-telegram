@@ -18,11 +18,11 @@ type Instance = implementation.Instance
 // component 保持入口包身份，并将同一适配器的实例与 HTTP 路由交给 SDK。
 type component struct {
 	adapter.Adapter[*Instance]
-	adapter.HTTPProvider
+	adapter.HTTPRegistrar
 }
 
 // New 创建独立的适配器。
 func New() adapter.Adapter[*Instance] {
 	a := implementation.New()
-	return &component{Adapter: a, HTTPProvider: a}
+	return &component{Adapter: a, HTTPRegistrar: a}
 }

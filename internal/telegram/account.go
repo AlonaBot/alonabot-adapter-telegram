@@ -8,16 +8,23 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 //go:embed account.html
 var accountHTML []byte
 
-// HTTP 声明由 Core 管理会话认证的账号配置页和检查路由，绑定当前适配器的实例集合。
-func (a *telegramAdapter) HTTP() []adapter.HTTPRoute {
-	return []adapter.HTTPRoute{
-		{Method: http.MethodGet, Path: "/account/", Page: &adapter.PageDescriptor{Title: "Bot token", Purpose: adapter.PageInstanceConfig}, Handler: http.HandlerFunc(serveAccountPage)},
+// RegisterHTTP 登记由 Core 管理会话认证的账号配置页和检查路由。
+func (a *telegramAdapter) RegisterHTTP(registrar web.Registrar) {
+	for _, route := range a.accountRoutes() {
+		web.Register(registrar, route)
+	}
+}
+
+// accountRoutes 将账号检查绑定到当前适配器的实例集合。
+func (a *telegramAdapter) accountRoutes() []web.Route {
+	return []web.Route{
+		{Method: http.MethodGet, Path: "/account/", PageTitle: "Bot token", PagePurpose: web.PageInstanceConfig, Handler: http.HandlerFunc(serveAccountPage)},
 		{Method: http.MethodPost, Path: "/account/check", Handler: http.HandlerFunc(a.checkAccount)},
 	}
 }
