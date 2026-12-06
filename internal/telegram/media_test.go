@@ -103,7 +103,7 @@ func TestIncomingMedia(t *testing.T) {
 		if incoming.Token != want || incoming.Size != uint64(len(content)) {
 			t.Fatalf("incoming = %v", incoming)
 		}
-		reader := inst.(adapter.MediaSource)
+		reader := inst
 		var actual []byte
 		for offset := uint64(0); ; {
 			data, next, eof, err := reader.ReadPlatformFile(context.Background(), incoming.Token, offset, 7)
@@ -127,7 +127,7 @@ func TestIncomingMedia(t *testing.T) {
 		t.Fatalf("getFile=%d downloads=%d bytes=%d", getFiles.Load(), downloads.Load(), downloadedBytes.Load())
 	}
 	t.Run("abandoned fetch", func(t *testing.T) {
-		reader := inst.(adapter.MediaSource)
+		reader := inst
 		before := getFiles.Load()
 		data, next, eof, err := reader.ReadPlatformFile(t.Context(), "large-photo", 0, 7)
 		if err != nil || !bytes.Equal(data, content[:7]) || next != 7 || eof {
@@ -222,7 +222,7 @@ func TestCustomFileBase(t *testing.T) {
 	registerStop(t, running)
 	// API 端保留不同内容，以便发现下载错误地沿用 API 地址。
 	api.AddFile("file", "documents/file.txt", []byte("wrong source"))
-	actual, _, eof, err := running.(adapter.MediaSource).ReadPlatformFile(t.Context(), "file", 0, uint32(len(content)))
+	actual, _, eof, err := running.ReadPlatformFile(t.Context(), "file", 0, uint32(len(content)))
 	if err != nil || !eof || !bytes.Equal(actual, content) {
 		t.Fatalf("custom download=%q eof=%v error=%v", actual, eof, err)
 	}

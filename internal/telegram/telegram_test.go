@@ -240,7 +240,7 @@ func TestRoundRebuild(t *testing.T) {
 	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	var clock atomic.Int64
 	clock.Store(old.UnixMilli())
-	a := New().(*telegramAdapter)
+	a := New()
 	a.now = func() time.Time { return time.UnixMilli(clock.Load()) }
 	core := newRecordingCore()
 	core.onSave = func(c cursor) {

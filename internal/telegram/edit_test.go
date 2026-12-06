@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -35,7 +34,7 @@ func TestEditMessageText(t *testing.T) {
 				params["reply_markup"] = map[string]any{"inline_keyboard": []any{[]any{map[string]any{"text": "Open", "callback_data": "core-token"}}}}
 			}
 			target := msg.SID(AdapterID, "-123", "99")
-			result, safe := running.(adapter.Editor).Edit(context.Background(), target, "42", chain)
+			result, safe := running.Edit(context.Background(), target, "42", chain)
 			requests := server.Requests()
 			if len(requests) != 1 || requests[0].Method != "editMessageText" || !reflect.DeepEqual(requests[0].Params, params) || len(requests[0].Files) != 0 {
 				t.Fatalf("edit requests: %v, want params %v", requests, params)

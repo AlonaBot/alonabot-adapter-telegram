@@ -23,7 +23,7 @@ API 与文件下载共用实例代理；文件根地址与 API 根地址均支�
 
 ## 媒体、消息动作与事件
 
-图片、视频、文件和语音支持 `https_url`、`platform_file`、`inline_base64` 与 `media_ref`。引用上传边读取 Core 的媒体块边写 multipart，取消与读取错误会保留到发送回执。语音单独发送；可信 MIME 为 `image/gif` 的图片引用和 `GIF8` 开头的内联图片使用动画发送，均切断连续相册，上传文件名带 `.gif`，类型为 `image/gif`。其他上传沿用来源 MIME 和文件原名，未知 MIME 使用 `application/octet-stream`。HTTPS 图片 URL 原样交给 Telegram。
+图片、视频、文件和语音支持 `https_url`、`inline_base64`、`media_ref` 与 `incoming`。Core 将已授权引用准备为 Adapter 可消费的平台文件或读取令牌。引用上传边读取 Core 的媒体块边写 multipart，取消与读取错误会保留到发送回执。语音单独发送；可信 MIME 为 `image/gif` 的图片引用和 `GIF8` 开头的内联图片使用动画发送，均切断连续相册，上传文件名带 `.gif`，类型为 `image/gif`。其他上传沿用来源 MIME 和文件原名，未知 MIME 使用 `application/octet-stream`。HTTPS 图片 URL 原样交给 Telegram。
 
 ### 富消息格式与组合
 
@@ -62,7 +62,7 @@ _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{
 
 调用者为 `sdk/action.Caller`，支持 具备 `CallAction` 的专用 SDK Context、`*sdk.AdapterClient` 与后台 `sdk/action.NewClient(ctx)`。聊天和话题取自目标会话；消息操作使用消息句柄，参数中的数字 ID 使用十进制字符串。`action.Call` 返回完整 Bot API `result` JSON 与错误；带类型结果将 ID 读为字符串。成员管理成功会作废管理员缓存。
 
-`action.Typing(ctx, to, opts...)` 立即发送输入状态并每 4 秒刷新，随 ctx 结束；`action.StreamDraft(ctx, to, draftID, updates, opts...)` 随 `DraftUpdate` 更新私聊草稿，关闭输入后经 `sdk.Send` 正式发送最后内容。`draftID` 为非零十进制字符串；临时草稿使用平台动作，正式消息执行出站 Hook。`SendMessageDraftParams` 同步支持 `can_stop` 与 `keep_on_stop`。
+`action.Typing(ctx, to, opts...)` 立即发送输入状态并每 4 秒刷新，随 ctx 结束；`action.StreamDraft(ctx, to, draftID, updates, opts...)` 随 `DraftUpdate` 更新私聊草稿，关闭输入后经 `send.Send` 正式发送最后内容。`draftID` 为非零十进制字符串；临时草稿使用平台动作，正式消息执行出站 Hook。`SendMessageDraftParams` 同步支持 `can_stop` 与 `keep_on_stop`。
 
 公开 `event` 包提供 7 个载荷与事件名常量：`ForumTopicCreated`、`ForumTopicEdited`、`ForumTopicClosed`、`ForumTopicReopened`、`MessagePinned`、`ChatTitleChanged`、`ChatMigrated`。事件完整名以 `telegram.` 开头，版本为 1，payload 沿用 Bot API 字段名，数字 ID 为字符串；话题位置取事件会话。成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/telegram/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
 
@@ -70,7 +70,7 @@ _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{
 
 自动模式只展示用 `CommandBuilder.Menu()` 标记的命令。Core 负责可见性、权限、Profile、前缀、语言、所有权和生命周期；新聊天首次消息及入群后异步发布，论坛话题共用聊天菜单。全局 `default` 菜单保持为空。
 
-手动配置 `auto_sync_commands=false`，订阅 `sdk.CommandMenuReady`，就绪后调用 `sdk/command.Set`、`Get`、`Delete`、`Status`；`Sync` 可重新处理同步或模式切换错误。位置由账号、scope 与语言组成：
+手动配置 `auto_sync_commands=false`，订阅 `sdk/event` 的 `CommandMenuReady`，就绪后调用 `sdk/command.Set`、`Get`、`Delete`、`Status`；`Sync` 可重新处理同步或模式切换错误。位置由账号、scope 与语言组成：
 
 - `chat`：填写 `ChatID`。
 - `chat_administrators`：填写 `ChatID`。

@@ -22,6 +22,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
 	"github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
@@ -43,27 +44,37 @@ type telegramAdapter struct {
 }
 
 // New 创建独立的 Telegram Adapter；账号身份在实例 Start 时通过 getMe 验证。
-func New() adapter.Adapter {
+func New() *telegramAdapter {
 	return &telegramAdapter{instances: make(map[string]*instance), now: time.Now}
 }
 
-// Descriptor 返回本次装配独占的声明；损坏的固定资源在注册前以 panic 报告。
-func (a *telegramAdapter) Descriptor() *adapter.Descriptor {
-	return &adapter.Descriptor{
-		AdapterID: AdapterID, Capabilities: platformCapabilities(),
-		Formats: messageFormats(), Combinations: combinationRules(),
-		Events:  eventDeclarations(),
-		Actions: actionDeclarations(),
-		HTTP:    a.accountRoutes(),
-		Permissions: []adapter.PermissionDeclaration{
-			{Name: perm.ChatOwner, Implies: []string{perm.ChatAdmin}, LabelKey: "permission.chat_owner"},
-			{Name: perm.ChatAdmin, Implies: []string{"chat_admin"}, LabelKey: "permission.chat_admin"},
-		},
+// Registry 以实例方法集声明标准格式，绑定动作、事件、权限与只读组合检查。
+// 每次返回独立注册表，固定资源解码错误在建立 Session 前以 panic 报告。
+func (*telegramAdapter) Registry() *adapter.Registry[*instance] {
+	// 1. 从平台资源取得组合与能力，标准发送资格由实例方法集推导。
+	r := adapter.NewRegistry[*instance](AdapterID).
+		WithCapabilities(platformCapabilities()...).
+		WithCombinations(combinationRules()...).
+		WithCheck((*instance).CheckMessage).
+		Actions(actionBindings()...).
+		Events(eventDefinitions()...)
+	for _, format := range messageFormats() {
+		if format.Status == msg.SupportSupported {
+			r.Support(msg.FormatKey{Name: format.Name, Version: format.Version}, adapter.FormatPolicy{
+				Sources: format.Sources, TextLimit: format.TextLimit, ButtonLabelLimit: format.ButtonLabelLimit,
+			})
+		}
 	}
+
+	// 2. 保留平台权限的隐含关系与已有翻译键。
+	admin := permission.Define(perm.ChatAdmin).Implies(permission.ChatAdmin).LabelKey("permission.chat_admin")
+	owner := permission.Define(perm.ChatOwner).Implies(admin).LabelKey("permission.chat_owner")
+	return r.Permissions(owner, admin)
 }
 
 // Start 验证账号和 webhook 后启动该实例唯一的接收循环。
-func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartRequest, core adapter.Core) (adapter.Instance, error) {
+// 占用 a.instances 的对应槽位，失败时释放该槽位，保留其他实例；成功后由接收循环退出时移除。
+func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartRequest, core adapter.Core) (*instance, error) {
 	// 1. 在配置边界验证参数，错误只返回字段名。
 	var config struct {
 		Token                  string `json:"token"`
@@ -93,6 +104,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 			return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: err.Error()}
 		}
 	}
+
 	saved := cursor{RoundStartUnixMS: a.now().UnixMilli()}
 	if len(request.Cursor) > 0 {
 		if err := json.Unmarshal(request.Cursor, &saved); err != nil {
@@ -100,6 +112,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 			return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram cursor"}
 		}
 	}
+
 	i := &instance{client: client, core: core, id: request.InstanceID, now: a.now, done: make(chan struct{}), administrators: make(map[int64]administratorCache)}
 	i.commandConfig = adapter.CommandMenuConfig{AutoSyncCommands: true, ClearCommandsOnDisable: true}
 	if config.AutoSyncCommands != nil {
@@ -108,6 +121,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 	if config.ClearCommandsOnDisable != nil {
 		i.commandConfig.ClearCommandsOnDisable = *config.ClearCommandsOnDisable
 	}
+
 	a.mu.Lock()
 	_, exists := a.instances[i.id]
 	if !exists {
@@ -118,6 +132,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 		client.http.CloseIdleConnections()
 		return nil, &sdk.Error{Code: errcode.AlreadyExists, Message: "telegram instance already started"}
 	}
+
 	started := false
 	defer func() {
 		if !started {
@@ -161,6 +176,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 	return i, nil
 }
 
+// startError 保留账号验证错误的完整文本，并将未授权响应映射为权限错误。
 func startError(err error) error {
 	code := errcode.Unavailable
 	var api *apiError
@@ -175,6 +191,9 @@ type cursor struct {
 	RoundStartUnixMS   int64 `json:"round_start_unix_ms"`   // 接收轮次起点，Unix 毫秒。
 	LastAcceptedUnixMS int64 `json:"last_accepted_unix_ms"` // 最后交付时间，Unix 毫秒；零表示本轮尚未交付。
 }
+
+// Instance 暴露账号实例的方法集，供公开入口保留泛型 Adapter 的静态分发信息。
+type Instance = instance
 
 // instance 的游标仅由 receive goroutine 修改；Stop 通过 cancel/done 交接生命周期。
 // client 与账号在启动后供接收、动作和发送共用，文件与管理员缓存分别受专属锁保护。
@@ -197,7 +216,7 @@ type instance struct {
 // Account 返回 getMe 验证过的机器人身份。
 func (i *instance) Account() adapter.Account { return i.account }
 
-// Capabilities 返回与 Adapter 描述共用的能力表。
+// Capabilities 返回平台显式能力表；Registry 另从标准方法推导能力。
 func (*instance) Capabilities() []msg.Capability { return platformCapabilities() }
 
 // Stop 取消在途请求，等待全部接收回调退出后返回。
@@ -207,6 +226,7 @@ func (i *instance) Stop(_ context.Context) error {
 	return nil
 }
 
+// receive 按持久游标逐条交付更新；停止或致命错误结束循环，其余失败沿用现行退避。
 func (i *instance) receive(ctx context.Context, saved cursor) {
 	backoff := initialReceiveBackoff
 	for ctx.Err() == nil {
@@ -304,6 +324,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 
 var errInvalidUpdateID = errors.New("telegram update has no valid update_id")
 
+// processUpdate 解析一个平台更新，在 Core 确认全部事件后返回新游标；失败保留传入游标。
 func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved cursor) (cursor, error) {
 	// 1. 单独读取 update_id，使其他字段解析失败时仍可安全推进游标。
 	var update struct {
@@ -358,11 +379,15 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 	return next, nil
 }
 
+// save 编码游标；event 非 nil 时与事件一起交付，否则只保存游标，完整返回 Core 错误。
 func (i *instance) save(ctx context.Context, event *msg.Event, next cursor) error {
+	// 1. 编码下一游标，编码失败时保留原因并停止交付。
 	encoded, err := json.Marshal(next)
 	if err != nil {
 		return err
 	}
+
+	// 2. 有事件时连同游标交付；空事件只保存游标，结果沿用 Core 的确认。
 	if event == nil {
 		return i.core.SaveCursor(ctx, encoded)
 	}
@@ -370,6 +395,7 @@ func (i *instance) save(ctx context.Context, event *msg.Event, next cursor) erro
 	return err
 }
 
+// waitReceive 等待当前退避，取消时立即返回 false 并释放计时器。
 func waitReceive(ctx context.Context, delay time.Duration) bool {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
@@ -382,6 +408,7 @@ func waitReceive(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
+// nextReceiveBackoff 将接收退避翻倍，沿用既有最大等待时间。
 func nextReceiveBackoff(current time.Duration) time.Duration {
 	return min(current*2, maxReceiveBackoff)
 }

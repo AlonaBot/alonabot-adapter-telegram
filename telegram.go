@@ -12,8 +12,17 @@ import (
 // AdapterID 标识平台名称。
 const AdapterID = implementation.AdapterID
 
-// component 保持入口包身份，业务实现由内部适配器持有。
-type component struct{ adapter.Adapter }
+// Instance 暴露 Telegram 账号的生命周期、标准发送与平台操作方法。
+type Instance = implementation.Instance
+
+// component 保持入口包身份，并将同一适配器的实例与 HTTP 路由交给 SDK。
+type component struct {
+	adapter.Adapter[*Instance]
+	adapter.HTTPRegistrar
+}
 
 // New 创建独立的适配器。
-func New() adapter.Adapter { return &component{implementation.New()} }
+func New() adapter.Adapter[*Instance] {
+	a := implementation.New()
+	return &component{Adapter: a, HTTPRegistrar: a}
+}

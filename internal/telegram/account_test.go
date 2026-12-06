@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
@@ -16,12 +16,12 @@ func TestAccountCheckRoute(t *testing.T) {
 	bot := telegramtest.NewServer(t, "valid-token")
 	bot.SetMe(42, "example_bot")
 	mux := http.NewServeMux()
-	for _, route := range New().Descriptor().HTTP {
+	for _, route := range New().accountRoutes() {
 		if route.Auth != 0 {
 			t.Fatalf("route %s must require a management session", route.Path)
 		}
-		if route.Path == "/account/" && (route.Page == nil || route.Page.Purpose != adapter.PageInstanceConfig || route.Page.Title != "Bot token") {
-			t.Fatalf("unexpected account page descriptor: %+v", route.Page)
+		if route.Path == "/account/" && (route.PagePurpose != web.PageInstanceConfig || route.PageTitle != "Bot token") {
+			t.Fatalf("unexpected account page purpose %q and title %q", route.PagePurpose, route.PageTitle)
 		}
 		mux.Handle(route.Method+" "+route.Path, route.Handler)
 	}

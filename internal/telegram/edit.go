@@ -47,7 +47,7 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 		if errors.As(err, &api) {
 			result.Status, partResult.Status = msg.SendRejected, msg.PartRejected
 		}
-		safe = i.platformSendError(err)
+		safe = i.platformSendError(ctx, err)
 		partResult.Error = safe
 		return result, safe
 	}

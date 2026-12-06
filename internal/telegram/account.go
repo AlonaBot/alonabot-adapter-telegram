@@ -8,24 +8,35 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 //go:embed account.html
 var accountHTML []byte
 
-func (a *telegramAdapter) accountRoutes() []adapter.HTTPRoute {
-	return []adapter.HTTPRoute{
-		{Method: http.MethodGet, Path: "/account/", Page: &adapter.PageDescriptor{Title: "Bot token", Purpose: adapter.PageInstanceConfig}, Handler: http.HandlerFunc(serveAccountPage)},
+// RegisterHTTP 登记由 Core 管理会话认证的账号配置页和检查路由。
+func (a *telegramAdapter) RegisterHTTP(registrar web.Registrar) {
+	for _, route := range a.accountRoutes() {
+		web.Register(registrar, route)
+	}
+}
+
+// accountRoutes 将账号检查绑定到当前适配器的实例集合。
+func (a *telegramAdapter) accountRoutes() []web.Route {
+	return []web.Route{
+		{Method: http.MethodGet, Path: "/account/", PageTitle: "Bot token", PagePurpose: web.PageInstanceConfig, Handler: http.HandlerFunc(serveAccountPage)},
 		{Method: http.MethodPost, Path: "/account/check", Handler: http.HandlerFunc(a.checkAccount)},
 	}
 }
 
+// serveAccountPage 返回内嵌账号配置页，并设置 HTML 内容类型。
 func serveAccountPage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(accountHTML)
 }
 
+// checkAccount 校验提交的 token；自定义代理缺省时仅复用指定激活实例的代理。
+// 返回平台身份或安全错误，不更新实例配置，也不启动接收循环。
 func (a *telegramAdapter) checkAccount(w http.ResponseWriter, r *http.Request) {
 	// 1. 在 HTTP 配置边界读取并验证账号与连接参数。
 	var input struct {

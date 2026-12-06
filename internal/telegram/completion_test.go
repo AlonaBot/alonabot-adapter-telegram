@@ -13,14 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
 
+// startCompletion 启动真实实例并登记停止清理，供 Bot API 主路径验收共用。
 func startCompletion(t *testing.T, server *telegramtest.Server, core adapter.Core) *instance {
 	t.Helper()
 	running, err := New().Start(t.Context(), startRequest(t, server), core)
@@ -28,7 +29,7 @@ func startCompletion(t *testing.T, server *telegramtest.Server, core adapter.Cor
 		t.Fatal(err)
 	}
 	registerStop(t, running)
-	return running.(*instance)
+	return running
 }
 
 // TestMediaSources 固定外部 Bot API 的来源映射、相册边界、URL 按钮和完整预检契约。
@@ -218,13 +219,20 @@ type instanceActionCaller struct {
 	ctx      context.Context
 }
 
-// CallAction 将公开动作函数桥接到已启动实例，保留原始结果及平台错误。
-func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sdk.SendOption) (json.RawMessage, error) {
+// CallAction 经冻结的类型化注册表调用已启动实例，保留原始结果及平台错误。
+func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sendapi.Option) (json.RawMessage, error) {
+	// 1. 使用真实 Adapter 声明冻结动作分发，编码公开入口提供的参数。
+	binding := adapter.Bind(New())
+	if _, err := binding.Freeze(); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, err
 	}
-	result, safe := c.instance.Action(c.ctx, to, name, version, raw)
+
+	// 2. 通过同一 SDK 分发路径保留平台结果与错误。
+	result, safe := binding.Action(c.instance, c.ctx, to, name, version, raw)
 	if safe != nil {
 		return result, safe
 	}

@@ -51,7 +51,7 @@ func (i *instance) Delete(ctx context.Context, to string, platformMessageIDs []s
 			if errors.As(err, &api) {
 				status = msg.PartRejected
 			}
-			safe = i.platformSendError(err)
+			safe = i.platformSendError(ctx, err)
 		}
 		for n := start; n < end; n++ {
 			result.Items[n].Status, result.Items[n].Error = status, safe

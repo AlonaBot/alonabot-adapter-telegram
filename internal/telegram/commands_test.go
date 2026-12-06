@@ -21,7 +21,7 @@ func TestCommandMenu(t *testing.T) {
 	scopes := []adapter.CommandMenuScope{{Type: "chat", ChatID: "-9"}, {Type: "chat_administrators", ChatID: "-9"}, {Type: "chat_member", ChatID: "-9", UserID: "7"}}
 	for _, scope := range scopes {
 		for _, language := range []string{"", "en", "zh"} {
-			want := []adapter.CommandMenuEntry{{Name: "help", Description: "Help " + scope.Type + language}}
+			want := []adapter.CommandMenuEntry{{Name: "help", Description: "Help " + string(scope.Type) + language}}
 			if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: scope, LanguageCode: language, Commands: want}); safe != nil {
 				t.Fatal(safe)
 			}
@@ -115,7 +115,7 @@ func TestManualCommandConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerStop(t, running)
-	if got := running.(adapter.CommandMenuController).CommandMenuConfig(); got.AutoSyncCommands || got.ClearCommandsOnDisable {
+	if got := running.CommandMenuConfig(); got.AutoSyncCommands || got.ClearCommandsOnDisable {
 		t.Fatalf("manual config=%+v", got)
 	}
 }
