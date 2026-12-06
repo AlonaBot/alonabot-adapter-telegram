@@ -16,7 +16,7 @@ func TestAccountCheckRoute(t *testing.T) {
 	bot := telegramtest.NewServer(t, "valid-token")
 	bot.SetMe(42, "example_bot")
 	mux := http.NewServeMux()
-	for _, route := range New().Descriptor().HTTP {
+	for _, route := range New().HTTP() {
 		if route.Auth != 0 {
 			t.Fatalf("route %s must require a management session", route.Path)
 		}

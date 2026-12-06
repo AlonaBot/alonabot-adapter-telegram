@@ -20,12 +20,16 @@ func Call(c platform.Caller, to, name string, params any, opts ...sendapi.Option
 	return c.CallAction(to, name, 1, params, opts...)
 }
 
+// call 调用平台动作并解码类型化结果，结果与错误同时存在时保留两者，解码错误合并返回。
 func call[R any](c platform.Caller, to, name string, params any, opts ...sendapi.Option) (R, error) {
+	// 1. 先保留平台原文和调用错误；缺少结果时直接返回该错误。
 	var result R
 	raw, err := Call(c, to, name, params, opts...)
 	if len(raw) == 0 {
 		return result, err
 	}
+
+	// 2. 解码已有结果，保留平台错误及解码失败的完整原因。
 	decodeErr := json.Unmarshal(raw, &result)
 	return result, errors.Join(err, decodeErr)
 }
@@ -79,6 +83,7 @@ func SetMessageReaction(c platform.Caller, ref string, params SetMessageReaction
 }
 
 // messageTarget 将显式句柄绑定的实例随目标传递，避免多账号下用到另一机器人的消息。
+// 保留已有选项顺序，句柄指定实例时在末尾追加 Via；解析失败不返回部分目标。
 func messageTarget(ref string, opts []sendapi.Option) (string, string, []sendapi.Option, error) {
 	to, id, instanceID, err := msg.ParseRef(ref)
 	if err != nil {

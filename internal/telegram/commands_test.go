@@ -115,7 +115,7 @@ func TestManualCommandConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerStop(t, running)
-	if got := running.(adapter.CommandMenuController).CommandMenuConfig(); got.AutoSyncCommands || got.ClearCommandsOnDisable {
+	if got := running.CommandMenuConfig(); got.AutoSyncCommands || got.ClearCommandsOnDisable {
 		t.Fatalf("manual config=%+v", got)
 	}
 }

@@ -119,8 +119,8 @@ func TestSendPlan(t *testing.T) {
 				if !reflect.DeepEqual(names, []string{"message.album", "message.buttons", "message.reference", "message.send"}) {
 					t.Fatalf("used capabilities: %v", names)
 				}
-				if !reflect.DeepEqual(New().Descriptor().Capabilities, running.Capabilities()) {
-					t.Fatal("descriptor and instance capabilities differ")
+				if !reflect.DeepEqual(platformCapabilities(), running.Capabilities()) {
+					t.Fatal("declared and instance capabilities differ")
 				}
 				if safe != nil || result.Status != msg.SendAccepted || !reflect.DeepEqual(result.PlatformMessageIDs, []string{"1", "2", "3", "4", "5"}) || result.PrimaryPlatformMessageID != "1" {
 					t.Fatalf("accepted: %v %v", result, safe)

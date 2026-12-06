@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
+	platform "github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
@@ -16,26 +17,43 @@ import (
 // maxChatTitleRunes 遵循 Bot API setChatTitle 的字符数上限。
 const maxChatTitleRunes = 128
 
-var _ adapter.ActionExecutor = (*instance)(nil)
-
-func actionDeclarations() []adapter.ActionDeclaration {
-	const chat = adapter.ActionScopeChat
-	return []adapter.ActionDeclaration{
-		adapter.Action[action.BanChatMemberParams, bool]("telegram.ban_chat_member", 1, chat),
-		adapter.Action[action.UnbanChatMemberParams, bool]("telegram.unban_chat_member", 1, chat),
-		adapter.Action[action.RestrictChatMemberParams, bool]("telegram.restrict_chat_member", 1, chat),
-		adapter.Action[action.PinChatMessageParams, bool]("telegram.pin_chat_message", 1, chat),
-		adapter.Action[action.UnpinChatMessageParams, bool]("telegram.unpin_chat_message", 1, chat),
-		adapter.Action[action.SetMessageReactionParams, bool]("telegram.set_message_reaction", 1, chat),
-		adapter.Action[action.Empty, actionChat]("telegram.get_chat", 1, chat),
-		adapter.Action[action.GetChatMemberParams, actionMember]("telegram.get_chat_member", 1, chat),
-		adapter.Action[action.Empty, uint64]("telegram.get_chat_member_count", 1, chat),
-		adapter.Action[action.Empty, []actionMember]("telegram.get_chat_administrators", 1, chat),
-		adapter.Action[action.SetChatTitleParams, bool]("telegram.set_chat_title", 1, chat),
-		adapter.Action[action.Empty, bool]("telegram.leave_chat", 1, chat),
-		adapter.Action[action.SendChatActionParams, bool]("telegram.send_chat_action", 1, chat),
-		adapter.Action[action.SendMessageDraftParams, bool]("telegram.send_message_draft", 1, chat),
+// actionBindings 将现有 v1 动作逐一绑定到账号实例，保留平台结果的原始 JSON。
+func actionBindings() []adapter.ActionBinding[*instance] {
+	return []adapter.ActionBinding[*instance]{
+		bindAction[action.BanChatMemberParams, bool]("telegram.ban_chat_member"),
+		bindAction[action.UnbanChatMemberParams, bool]("telegram.unban_chat_member"),
+		bindAction[action.RestrictChatMemberParams, bool]("telegram.restrict_chat_member"),
+		bindAction[action.PinChatMessageParams, bool]("telegram.pin_chat_message"),
+		bindAction[action.UnpinChatMessageParams, bool]("telegram.unpin_chat_message"),
+		bindAction[action.SetMessageReactionParams, bool]("telegram.set_message_reaction"),
+		bindAction[action.Empty, actionChat]("telegram.get_chat"),
+		bindAction[action.GetChatMemberParams, actionMember]("telegram.get_chat_member"),
+		bindAction[action.Empty, uint64]("telegram.get_chat_member_count"),
+		bindAction[action.Empty, []actionMember]("telegram.get_chat_administrators"),
+		bindAction[action.SetChatTitleParams, bool]("telegram.set_chat_title"),
+		bindAction[action.Empty, bool]("telegram.leave_chat"),
+		bindAction[action.SendChatActionParams, bool]("telegram.send_chat_action"),
+		bindAction[action.SendMessageDraftParams, bool]("telegram.send_message_draft"),
 	}
+}
+
+// bindAction 以类型化定义接入既有动作执行器，结果原文和平台错误同时交还 SDK。
+func bindAction[P, R any](name string) adapter.ActionBinding[*instance] {
+	definition := platform.Define[P, R](name, 1, platform.ScopeChat)
+	return adapter.HandleAction(definition, func(i *instance, ctx context.Context, to string, params P) (*platform.Result[R], *errcode.Error) {
+		// 1. 将已解码的类型化参数交给既有 Bot API 边界校验。
+		raw, err := definition.EncodeParams(params)
+		if err != nil {
+			return nil, planError(errcode.InvalidArgument, err.Error())
+		}
+
+		// 2. 平台返回原文时始终保留，包含结果与错误同时存在的响应。
+		result, safe := i.Action(ctx, to, name, 1, raw)
+		if len(result) == 0 {
+			return nil, safe
+		}
+		return &platform.Result[R]{Raw: result}, safe
+	})
 }
 
 var actionMethods = map[string]string{
@@ -173,7 +191,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 	// 3. 保留平台原始结果，成员管理成功后作废接收侧共用的权限缓存。
 	var result json.RawMessage
 	if err := i.client.call(ctx, method, params, &result); err != nil {
-		return result, i.platformSendError(err)
+		return result, i.platformSendError(ctx, err)
 	}
 	switch method {
 	case "banChatMember", "unbanChatMember", "restrictChatMember":

@@ -96,10 +96,10 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 	params["commands"] = commands
 	var accepted bool
 	if err := i.client.call(ctx, "setMyCommands", params, &accepted); err != nil {
-		return i.platformSendError(err)
+		return i.platformSendError(ctx, err)
 	}
 	if !accepted {
-		return i.platformSendError(errors.New("telegram setMyCommands returned false"))
+		return i.platformSendError(ctx, errors.New("telegram setMyCommands returned false"))
 	}
 	return nil
 }
@@ -112,10 +112,10 @@ func (i *instance) GetCommandMenu(ctx context.Context, scope adapter.CommandMenu
 	}
 	var commands []botCommand
 	if err := i.client.call(ctx, "getMyCommands", params, &commands); err != nil {
-		return nil, i.platformSendError(err)
+		return nil, i.platformSendError(ctx, err)
 	}
 	if commands == nil {
-		return nil, i.platformSendError(errors.New("telegram getMyCommands result is not an array"))
+		return nil, i.platformSendError(ctx, errors.New("telegram getMyCommands result is not an array"))
 	}
 	result := make([]adapter.CommandMenuEntry, 0, len(commands))
 	for _, command := range commands {
@@ -132,10 +132,10 @@ func (i *instance) DeleteCommandMenu(ctx context.Context, scope adapter.CommandM
 	}
 	var accepted bool
 	if err := i.client.call(ctx, "deleteMyCommands", params, &accepted); err != nil {
-		return i.platformSendError(err)
+		return i.platformSendError(ctx, err)
 	}
 	if !accepted {
-		return i.platformSendError(errors.New("telegram deleteMyCommands returned false"))
+		return i.platformSendError(ctx, errors.New("telegram deleteMyCommands returned false"))
 	}
 	return nil
 }

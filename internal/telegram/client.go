@@ -234,25 +234,44 @@ func (c *botClient) request(ctx context.Context, method, contentType string, bod
 	return nil
 }
 
-// safeError 先复制 url.Error 再清理 URL 和底层文本，保留超时与取消判断。
+// safeError 脱敏完整错误文本，并复制 URL 与包装、聚合原因树，保留各分支的取消和超时判断。
+// err 必须非 nil；原错误保持不变，返回的 URL 与原因文本均已脱敏。
 func (c *botClient) safeError(err error) error {
-	var original *url.Error
-	if errors.As(err, &original) {
+	// 1. 只复制当前 URL 节点，保留上层包装和聚合分支的完整文本。
+	if original, ok := err.(*url.Error); ok {
 		clean := *original
 		clean.URL = c.redact.Replace(original.URL)
-		clean.Err = &sanitizedError{message: c.redact.Replace(original.Err.Error()), cause: original.Err}
+		clean.Err = c.safeError(original.Err)
 		return &clean
 	}
-	return &sanitizedError{message: c.redact.Replace(err.Error()), cause: err}
+
+	// 2. 保留整个错误的脱敏文本，再逐一复制包装与聚合子原因。
+	clean := &sanitizedError{message: c.redact.Replace(err.Error()), cause: err}
+	switch original := err.(type) {
+	case interface{ Unwrap() []error }:
+		for _, cause := range original.Unwrap() {
+			clean.causes = append(clean.causes, c.safeError(cause))
+		}
+	case interface{ Unwrap() error }:
+		if cause := original.Unwrap(); cause != nil {
+			clean.causes = []error{c.safeError(cause)}
+		}
+	}
+	return clean
 }
 
+// sanitizedError 保存完整安全文本与已脱敏的子原因；原始 cause 只供身份和超时判断。
 type sanitizedError struct {
 	message string
 	cause   error
+	causes  []error
 }
 
 // Error 返回经过凭据替换的安全文本。
 func (e *sanitizedError) Error() string { return e.message }
+
+// Unwrap 返回已脱敏的子原因，供类型判断定位包装及聚合分支中的 URL 错误。
+func (e *sanitizedError) Unwrap() []error { return e.causes }
 
 // Is 保留原错误链上的取消等判断。
 func (e *sanitizedError) Is(target error) bool { return errors.Is(e.cause, target) }

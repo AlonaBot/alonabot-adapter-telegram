@@ -1,80 +1,66 @@
 [
   {
     "name": "text",
-    "status": "supported",
-    "append_description": " Adjacent text and mentions share the text limit; explicit entities cannot be mixed with native MarkdownV2."
+    "status": "supported"
   },
   {
     "name": "markdown",
-    "status": "supported",
-    "append_description": " Adjacent text and mentions share the text limit; explicit entities cannot be mixed with native MarkdownV2."
+    "status": "supported"
   },
   {
     "name": "image",
     "status": "supported",
-    "append_description": " Caption limit: {max_caption_utf16} UTF-16 code units. Trusted image/gif references and GIF8 inline bytes are sent as standalone animations; HTTPS image URLs pass directly to Telegram.",
     "sources": [
       "https_url",
       "media_ref",
       "incoming",
-      "inline_base64",
-      "platform_file"
+      "inline_base64"
     ]
   },
   {
     "name": "video",
     "status": "supported",
-    "append_description": " Caption limit: {max_caption_utf16} UTF-16 code units.",
     "sources": [
       "https_url",
       "media_ref",
       "incoming",
-      "inline_base64",
-      "platform_file"
+      "inline_base64"
     ]
   },
   {
     "name": "voice",
     "status": "supported",
-    "append_description": " Caption limit: {max_caption_utf16} UTF-16 code units.",
     "sources": [
       "https_url",
       "media_ref",
       "incoming",
-      "inline_base64",
-      "platform_file"
+      "inline_base64"
     ]
   },
   {
     "name": "file",
     "status": "supported",
-    "append_description": " Caption limit: {max_caption_utf16} UTF-16 code units. Filename must not contain a path.",
     "sources": [
       "https_url",
       "media_ref",
       "incoming",
-      "inline_base64",
-      "platform_file"
+      "inline_base64"
     ]
   },
   {
     "name": "mention",
-    "status": "supported",
-    "append_description": " User ID must be decimal."
+    "status": "supported"
   },
   {
     "name": "quote",
-    "status": "supported",
-    "append_description": " At most one quote; it applies to the first physical delivery."
+    "status": "supported"
   },
   {
     "name": "forward",
-    "status": "unsupported",
-    "description": "Telegram forward segments are unsupported."
+    "status": "unsupported"
   },
   {
     "name": "buttons",
-    "status": "supported",
-    "append_description": " Labels are preserved in full and must be nonempty. At most one keyboard; it applies to the last physical delivery, which must be a single message."
+    "status": "supported"
   }
 ]

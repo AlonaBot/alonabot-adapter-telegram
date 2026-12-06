@@ -4,12 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
-
-var _ adapter.MessageChecker = (*instance)(nil)
 
 // CheckMessage 复用发送编排和纯校验，接受尚未签发 CoreToken 的按钮。
 // 来源授权及可信 MIME 由 Core 提供；决定分组的 MIME 缺失时返回 unknown。
