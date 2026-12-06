@@ -4,7 +4,7 @@ go 1.27.1
 
 tool google.golang.org/protobuf/cmd/protoc-gen-go
 
-require github.com/AlonaBot/AlonaBot v0.5.1-0.20261206030809-8bd85b92bcbb
+require github.com/AlonaBot/AlonaBot v0.5.1-0.20261206060526-4c1cdee0646e
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect

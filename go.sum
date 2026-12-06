@@ -1,9 +1,5 @@
-github.com/AlonaBot/AlonaBot v0.5.0 h1:xMN9Pv7Gj2eMGuGYEXQHLQOZG5yhmUjbsyFpNziPhSY=
-github.com/AlonaBot/AlonaBot v0.5.0/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
-github.com/AlonaBot/AlonaBot v0.5.1-0.20261204175643-eb43c618edc2 h1:+W23ehhTCmFbqPhGQ9Xdpm+WfRV/H9F1EmMqdjCpKfE=
-github.com/AlonaBot/AlonaBot v0.5.1-0.20261204175643-eb43c618edc2/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
-github.com/AlonaBot/AlonaBot v0.5.1-0.20261206030809-8bd85b92bcbb h1:kiQixUwEhyhhWmA4YxGA21I/8vjN5GvA8by07kbhx9A=
-github.com/AlonaBot/AlonaBot v0.5.1-0.20261206030809-8bd85b92bcbb/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
+github.com/AlonaBot/AlonaBot v0.5.1-0.20261206060526-4c1cdee0646e h1:CWr0R+gMx0pjbBuZHHKCyRr9wYfeiGgzJOkmk3ZZ/H8=
+github.com/AlonaBot/AlonaBot v0.5.1-0.20261206060526-4c1cdee0646e/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
 github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
 github.com/google/jsonschema-go v0.4.3 h1:/DBOLZTfDow7pe2GmaJNhltueGTtDKICi8V8p+DQPd0=
