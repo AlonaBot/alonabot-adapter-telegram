@@ -40,6 +40,10 @@ alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 
 This version requires the matching Core v0.6.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/development.md).
 
+## Standalone use
+
+Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegram`. The program reads `bot.json` from the working directory, prints incoming events, and accepts text sends over HTTP. See [standalone setup and a send example](docs/development.md#run-the-adapter-standalone).
+
 ## Configuration
 
 After installation, add a Telegram account in Core and enter its Bot Token. When adding an account in WebUI, open **Account settings** to verify the token, confirm the bot's name and username, then save.

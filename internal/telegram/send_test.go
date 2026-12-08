@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -58,7 +59,7 @@ func TestSendPlan(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			running, err := New().Start(context.Background(), adapter.StartRequest{InstanceID: "send-instance", ConfigJSON: config}, core)
+			running, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "send-instance", ConfigJSON: config}, core)
 			if err != nil {
 				t.Fatal(err)
 			}

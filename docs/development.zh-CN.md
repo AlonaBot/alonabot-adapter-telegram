@@ -11,7 +11,35 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C (go list -m -f '{{.Dir}}' github.com/Al
 
 将 Go bin 目录加入 PATH。跨仓开发可用本地 `go.work` 指向对应 Core checkout；发行验证使用锁定的 SDK。
 
-现有 GORM 依赖使用 `go.mod` 固定的上游正式版本。
+## 独立运行适配器
+
+在工作目录创建 `bot.json`。分别将两个占位符替换为 Telegram Bot Token 和本地 HTTP 接口使用的独立密钥。
+
+```json
+{
+  "instance": "mybot",
+  "config": {"token": "<Telegram Bot Token>"},
+  "listen": "127.0.0.1:8090",
+  "token": "<HTTP 接口密钥>"
+}
+```
+
+```fish
+go run ./cmd/alonabot-adapter-telegram
+```
+
+在另一个终端发送文本。将 `123456` 换成机器人可访问的私聊 ID，也可使用程序收到事件时打印的会话 ID。
+
+```fish
+curl --fail-with-body http://127.0.0.1:8090/send \
+    -H 'Authorization: Bearer <HTTP 接口密钥>' \
+    -H 'Content-Type: application/json' \
+    -d '{"to":"mybot:private:123456","text":"Hello"}'
+```
+
+`listen` 缺省为 `127.0.0.1:8090`。程序将收到的事件打印到标准输出，接收游标保存在工作目录下的 `data/`，按 Ctrl-C 停止。也可用 `go build -o bin/alonabot-adapter-telegram ./cmd/alonabot-adapter-telegram` 编译，然后在包含 `bot.json` 的目录中启动该程序。
+
+应用嵌入 Core 时，用 `embedded.New().Adapter(telegram.New()).Instance("telegram", "mybot", config).Start(ctx)` 登记，其中 `config` 为包含账号设置的 `map[string]any`。停止时取消 `ctx`，再调用返回的 Core 的 `Wait()`。
 
 ## 验证改动
 
@@ -31,7 +59,7 @@ end
 alonabot check .
 ```
 
-直接维护本仓内嵌的声明和账号页资源。使用配套 SDK 构建的 CLI 执行 `alonabot build .`，生成运行所需的 SDK 资源并构建组件。
+直接维护本仓的声明和账号页资源。根包嵌入 `plugin.yaml`、`adapter_config_schema.json`、`i18n/`、`assets/`，通过 `component.FromFS` 提供给 SDK。用配套 CLI 执行 `alonabot build .` 或 `alonabot pack .` 时，CLI 注入的工程资源优先，并由 CLI 生成供 Core 管理的启动入口。
 
 文档和 GitHub 元数据检查改动链接、YAML、脚本及 `git diff --check`。CI 的 Repository 比较事件 base SHA 与 HEAD；纯文档改动跳过 Go 检查。PR 记录实际命令、平台、失败与未运行项。
 
@@ -41,7 +69,7 @@ alonabot check .
 
 `Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `maxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
 
-泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendChain` 保留整链编排和物理回执，类型化单段方法共用同一发送入口；本仓当前没有出站消息扩展声明。公开构造入口保留 `adapter.HTTPRegistrar`，每次 Session 启动时经 `web.Registrar.HTTP` 登记账号检查路由及 `web.PageInstanceConfig` 页面。路由绑定同一适配器的实例集合，并要求 Core 管理会话认证。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
+泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendChain` 保留整链编排和物理回执，类型化单段方法共用同一发送入口；本仓当前没有出站消息扩展声明。适配器用 `registrar.HTTP(method, path).Handle(handler)` 登记账号检查路由及 `web.PageInstanceConfig` 页面，页面元数据在 `Handle` 前设置。路由绑定同一适配器的实例集合，并要求 Core 管理会话认证。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
 
 实例通过 `Registry.WithCheck` 登记只读检查。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `SendChain` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在正式发送前将通用 Markdown 转为文本实体。SDK 传给组合预检的原始 Markdown 和临时草稿复用 Core 的渲染器，出站文本和草稿共用 Telegram 实体映射。
 

@@ -23,6 +23,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -150,7 +151,7 @@ func TestReceiveLifecycle(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"hello"}}`), json.RawMessage(`{"update_id":11,"callback_query":{}}`), json.RawMessage(`{"update_id":12,"message":{"message_id":2,"date":124,"chat":{"id":9,"type":"private"},"text":"world"}}`))
 	core := newRecordingCore()
-	a := New()
+	a := New(component.Metadata{})
 	request := accountStartRequest(t, server)
 	instance, err := a.Start(context.Background(), request, core)
 	if err != nil {
@@ -189,7 +190,7 @@ func TestFatalAndRetry(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
 			server.FailNext(status, 2)
 			core := newRecordingCore()
-			instance, err := New().Start(context.Background(), startRequest(t, server), core)
+			instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -240,7 +241,7 @@ func TestRoundRebuild(t *testing.T) {
 	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	var clock atomic.Int64
 	clock.Store(old.UnixMilli())
-	a := New()
+	a := New(component.Metadata{})
 	a.now = func() time.Time { return time.UnixMilli(clock.Load()) }
 	core := newRecordingCore()
 	core.onSave = func(c cursor) {
@@ -296,7 +297,7 @@ func TestMessageMetadata(t *testing.T) {
 		server.Push(json.RawMessage(fmt.Sprintf(`{"update_id":%d,"message":{"message_id":%d,"date":123,"from":{"id":7,"username":"reader","language_code":"en-us"},%s}}`, n+1, n+11, c.body)))
 	}
 	core := newRecordingCore()
-	instance, err := New().Start(context.Background(), accountStartRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(context.Background(), accountStartRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +340,7 @@ func TestSubscriptionAndRestart(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"callback_query":{}}`))
 	core := newRecordingCore()
-	a := New()
+	a := New(component.Metadata{})
 	request := startRequest(t, server)
 	instance, err := a.Start(context.Background(), request, core)
 	if err != nil {
@@ -408,7 +409,7 @@ func TestInstanceProxy(t *testing.T) {
 	}
 	server.Push(json.RawMessage(`{"update_id":1,"callback_query":{}}`))
 	core := newRecordingCore()
-	instance, err := New().Start(context.Background(), adapter.StartRequest{InstanceID: "proxy", ConfigJSON: config}, core)
+	instance, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "proxy", ConfigJSON: config}, core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +459,7 @@ func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inst, err := New().Start(t.Context(), adapter.StartRequest{InstanceID: "direct", ConfigJSON: config}, newRecordingCore())
+	inst, err := New(component.Metadata{}).Start(t.Context(), adapter.StartRequest{InstanceID: "direct", ConfigJSON: config}, newRecordingCore())
 	if inst != nil {
 		registerStop(t, inst)
 	}
@@ -485,7 +486,7 @@ func TestCredentialsStayRedacted(t *testing.T) {
 		}
 		return false, core.SaveCursor(ctx, raw)
 	}
-	instance, err := New().Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +505,7 @@ func TestCredentialsStayRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = New().Start(context.Background(), adapter.StartRequest{InstanceID: "unreachable", ConfigJSON: config}, newRecordingCore())
+	_, err = New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "unreachable", ConfigJSON: config}, newRecordingCore())
 	if err == nil || strings.Contains(err.Error(), "local-secret-token") || !strings.Contains(err.Error(), "bot<redacted>") {
 		t.Fatalf("unsafe Start error: %v", err)
 	}
@@ -535,7 +536,7 @@ func TestSequentialAcknowledgements(t *testing.T) {
 		core.mu.Unlock()
 		return false, core.SaveCursor(ctx, raw)
 	}
-	instance, err := New().Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +574,7 @@ func TestNonMessageEvents(t *testing.T) {
 		server.Push(json.RawMessage(raw))
 	}
 	core := newRecordingCore()
-	instance, err := New().Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,7 +628,7 @@ func TestReactionCursorSurvivesRestart(t *testing.T) {
 		}
 		return true, core.SaveCursor(ctx, raw)
 	}
-	a := New()
+	a := New(component.Metadata{})
 	request := startRequest(t, server)
 	running, err := a.Start(context.Background(), request, core)
 	if err != nil {
@@ -678,7 +679,7 @@ func TestMalformedUpdateDoesNotBlockFollowingMessage(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
 			server.Push(json.RawMessage(bad), json.RawMessage(`{"update_id":11,"message":{"message_id":2,"date":124,"chat":{"id":9,"type":"private"},"text":"following"}}`))
 			core := newRecordingCore()
-			running, err := New().Start(context.Background(), startRequest(t, server), core)
+			running, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -705,7 +706,7 @@ func TestPlatformPermissions(t *testing.T) {
 		json.RawMessage(`{"status":"creator","user":{"id":7,"is_bot":false,"first_name":"Owner"},"is_anonymous":false}`),
 		json.RawMessage(`{"status":"administrator","user":{"id":8,"is_bot":false,"first_name":"Admin"},"is_anonymous":false}`))
 	core := newRecordingCore()
-	running, err := New().Start(context.Background(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -802,7 +803,7 @@ func TestInvalidUpdateIDReportsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := newRecordingCore()
-	running, err := New().Start(context.Background(), adapter.StartRequest{InstanceID: "invalid-id", ConfigJSON: raw}, core)
+	running, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "invalid-id", ConfigJSON: raw}, core)
 	if err != nil {
 		t.Fatal(err)
 	}

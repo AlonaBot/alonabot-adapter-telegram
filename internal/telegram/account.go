@@ -16,17 +16,11 @@ var accountHTML []byte
 
 // RegisterHTTP 登记由 Core 管理会话认证的账号配置页和检查路由。
 func (a *telegramAdapter) RegisterHTTP(registrar web.Registrar) {
-	for _, route := range a.accountRoutes() {
-		registrar.HTTP(route)
-	}
-}
-
-// accountRoutes 将账号检查绑定到当前适配器的实例集合。
-func (a *telegramAdapter) accountRoutes() []web.Route {
-	return []web.Route{
-		{Method: http.MethodGet, Path: "/account/", PageTitle: "Bot token", PagePurpose: web.PageInstanceConfig, Handler: http.HandlerFunc(serveAccountPage)},
-		{Method: http.MethodPost, Path: "/account/check", Handler: http.HandlerFunc(a.checkAccount)},
-	}
+	registrar.HTTP(http.MethodGet, "/account/").
+		PageTitle("Bot token").
+		PagePurpose(web.PageInstanceConfig).
+		Handle(http.HandlerFunc(serveAccountPage))
+	registrar.HTTP(http.MethodPost, "/account/check").Handle(http.HandlerFunc(a.checkAccount))
 }
 
 // serveAccountPage 返回内嵌账号配置页，并设置 HTML 内容类型。

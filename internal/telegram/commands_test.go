@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -110,7 +111,7 @@ func TestManualCommandConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.ConfigJSON = raw
-	running, err := New().Start(t.Context(), request, newRecordingCore())
+	running, err := New(component.Metadata{}).Start(t.Context(), request, newRecordingCore())
 	if err != nil {
 		t.Fatal(err)
 	}
