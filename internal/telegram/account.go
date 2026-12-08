@@ -17,7 +17,7 @@ var accountHTML []byte
 // RegisterHTTP 登记由 Core 管理会话认证的账号配置页和检查路由。
 func (a *telegramAdapter) RegisterHTTP(registrar web.Registrar) {
 	for _, route := range a.accountRoutes() {
-		web.Register(registrar, route)
+		registrar.HTTP(route)
 	}
 }
 

@@ -21,14 +21,22 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 	for index := range chain {
 		part.SegmentIndexes = append(part.SegmentIndexes, uint32(index))
 	}
-	result := &msg.SendResult{Session: to, AdapterInstanceID: i.id, Status: msg.SendRejected, PartResults: []msg.PartResult{part}}
+	result := &msg.SendResult{Session: to, Status: msg.SendRejected, PartResults: []msg.PartResult{part}}
 	partResult := &result.PartResults[0]
-	params, safe := buildEditParams(to, platformMessageID, chain)
+	target, safe := parseChatTarget(to)
 	if safe != nil {
 		partResult.Error = safe
 		return result, safe
 	}
-	used := map[string]bool{editCapability: true, "message.markdown": params["parse_mode"] == markdownMode, "message.buttons": params["reply_markup"] != nil}
+	params, safe := buildEditParams(target.id, platformMessageID, chain)
+	if safe == nil {
+		safe = i.checkChatType(ctx, target)
+	}
+	if safe != nil {
+		partResult.Error = safe
+		return result, safe
+	}
+	used := map[string]bool{editCapability: true, "message.buttons": params["reply_markup"] != nil}
 	for _, capability := range i.Capabilities() {
 		if used[capability.Name] {
 			result.CapabilitiesUsed = append(result.CapabilitiesUsed, capability)
@@ -60,13 +68,8 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 	return result, nil
 }
 
-func buildEditParams(to string, platformMessageID string, chain msg.Chain) (map[string]any, *errcode.Error) {
+func buildEditParams(chatID int64, platformMessageID string, chain msg.Chain) (map[string]any, *errcode.Error) {
 	// 1. 编辑由 chat_id/message_id 定位，不传 thread 参数。
-	_, chat, _, parseErr := msg.ParseSID(to)
-	chatID, ok := decimalID(chat)
-	if parseErr != nil || !ok {
-		return nil, invalidPlan("telegram target requires a decimal chat_id")
-	}
 	messageID, ok := decimalID(platformMessageID)
 	if !ok {
 		return nil, invalidPlan("telegram edit requires a decimal message ID")

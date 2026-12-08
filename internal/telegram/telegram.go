@@ -23,6 +23,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/alonabot-adapter-telegram/event"
 	"github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
@@ -57,7 +58,8 @@ func (*telegramAdapter) Registry() *adapter.Registry[*instance] {
 		WithCombinations(combinationRules()...).
 		WithCheck((*instance).CheckMessage).
 		Actions(actionBindings()...).
-		Events(eventDefinitions()...)
+		Events(event.ForumTopicCreated, event.ForumTopicEdited, event.ForumTopicClosed, event.ForumTopicReopened,
+			event.MessagePinned, event.ChatTitleChanged, event.ChatMigrated)
 	for _, format := range messageFormats() {
 		if format.Status == msg.SupportSupported {
 			r.Support(msg.FormatKey{Name: format.Name, Version: format.Version}, adapter.FormatPolicy{
@@ -67,8 +69,8 @@ func (*telegramAdapter) Registry() *adapter.Registry[*instance] {
 	}
 
 	// 2. 保留平台权限的隐含关系与已有翻译键。
-	admin := permission.Define(perm.ChatAdmin).Implies(permission.ChatAdmin).LabelKey("permission.chat_admin")
-	owner := permission.Define(perm.ChatOwner).Implies(admin).LabelKey("permission.chat_owner")
+	admin := permission.Platform(perm.ChatAdmin).Implies(permission.ChatAdmin).LabelKey("permission.chat_admin")
+	owner := permission.Platform(perm.ChatOwner).Implies(admin).LabelKey("permission.chat_owner")
 	return r.Permissions(owner, admin)
 }
 
@@ -208,6 +210,7 @@ type instance struct {
 	cancel           context.CancelFunc // 由 Start 在 mu 内发布，账号检查用它区分已激活实例。
 	done             chan struct{}      // 仅接收 goroutine 关闭；Stop 等待其退出。
 	now              func() time.Time
+	chatTypes        sync.Map                     // Telegram 数字 ID 映射到已确认类型或正在查询的 chatTypeLookup。
 	administrators   map[int64]administratorCache // 由 administratorsMu 保护。
 	administratorsMu sync.Mutex                   // 接收循环与成员管理动作共用缓存。
 	commandConfig    adapter.CommandMenuConfig

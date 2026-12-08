@@ -5,6 +5,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
 )
 
 const maxAlbumMedia = 10 // MESSAGE-MODEL §6.2：连续图片、视频每组最多十项。
@@ -38,16 +39,11 @@ type sendGroup struct {
 	start, end int // content[start:end]，引用和按钮由 buildSendPlan 另行归属。
 }
 
-func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
+func planTopology(target chatTarget, chain msg.Chain) (*sendTopology, *errcode.Error) {
 	// 1. 校验目标、引用和按钮结构，分离可发送内容并保留原下标。
-	_, chat, thread, parseErr := msg.ParseSID(to)
-	chatID, ok := decimalID(chat)
-	if parseErr != nil || !ok {
-		return nil, invalidPlan("telegram target requires a decimal chat_id")
-	}
-	common := map[string]any{"chat_id": chatID}
-	if thread != "" {
-		threadID, ok := decimalID(thread)
+	common := map[string]any{"chat_id": target.id}
+	if target.thread != "" {
+		threadID, ok := decimalID(target.thread)
 		if !ok {
 			return nil, invalidPlan("telegram target requires a decimal thread_id")
 		}
@@ -68,20 +64,21 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 				return nil, invalidPlan(replyRule + ": chain requires at most one reference")
 			}
 			referenceIndex = index
-			other, messageID, _, parseErr := msg.ParseRef(data.Ref)
+			other, messageID, err := msg.ParseRef(data.Ref)
+			if err != nil {
+				return nil, invalidPlan(err.Error())
+			}
 			id, ok := decimalID(messageID)
-			if parseErr != nil || !ok {
+			if !ok {
 				return nil, invalidPlan("reference requires a decimal message ID")
 			}
-			if other != "" {
-				_, otherChat, _, _ := msg.ParseSID(other)
-				otherID, ok := decimalID(otherChat)
-				if !ok {
-					return nil, invalidPlan("reference requires a decimal chat_id")
-				}
-				if otherID != chatID {
-					return nil, planError(errcode.Unsupported, replyRule+": cross-chat replies are unsupported")
-				}
+			otherInstance, otherType, otherChat, _, _ := msg.ParseSID(other)
+			otherID, ok := decimalID(otherChat)
+			if !ok {
+				return nil, invalidPlan("reference requires a decimal chat_id")
+			}
+			if otherInstance != target.instance || otherType != target.chatType || otherID != target.id {
+				return nil, planError(errcode.Unsupported, replyRule+": cross-chat replies are unsupported")
 			}
 			reply = map[string]any{"message_id": id}
 		case msg.ButtonsSegment:
@@ -92,6 +89,14 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 			if err := checkButtons(data); err != nil {
 				return nil, err
 			}
+		case msg.MarkdownSegment:
+			// SDK 的组合预检会传入尚未渲染的 Markdown。
+			text, err := telegramtext.Markdown(data.Content)
+			if err != nil {
+				return nil, planError(errcode.Unsupported, err.Error())
+			}
+			content = append(content, text)
+			indexes = append(indexes, uint32(index))
 		case msg.TextSegment, msg.MentionSegment, msg.ImageSegment, msg.VideoSegment, msg.FileSegment, msg.VoiceSegment:
 			content = append(content, segment)
 			indexes = append(indexes, uint32(index))
@@ -141,9 +146,9 @@ func planTopology(to string, chain msg.Chain) (*sendTopology, *errcode.Error) {
 	return topology, nil
 }
 
-func buildSendPlan(to string, chain msg.Chain) (*sendPlan, *errcode.Error) {
+func buildSendPlan(target chatTarget, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	// 1. 与只读预检共用目标、引用与片段分组。
-	topology, err := planTopology(to, chain)
+	topology, err := planTopology(target, chain)
 	if err != nil {
 		return nil, err
 	}

@@ -17,14 +17,13 @@ var _ adapter.Deleter = (*instance)(nil)
 // Delete 完整预检后按输入顺序每批撤回至多 100 条；失败后保留后续未尝试状态。
 func (i *instance) Delete(ctx context.Context, to string, platformMessageIDs []string) (*msg.DeleteResult, *errcode.Error) {
 	// 1. 为全部输入保留回执槽，首发前验证目标与每条消息 ID。
-	result := &msg.DeleteResult{Session: to, AdapterInstanceID: i.id}
+	result := &msg.DeleteResult{Session: to}
 	for _, id := range platformMessageIDs {
 		result.Items = append(result.Items, msg.DeleteItemResult{PlatformMessageID: id, Status: msg.PartNotAttempted})
 	}
-	_, chat, _, parseErr := msg.ParseSID(to)
-	chatID, ok := decimalID(chat)
-	if parseErr != nil || !ok {
-		return result, invalidPlan("telegram target requires a decimal chat_id")
+	target, safe := parseChatTarget(to)
+	if safe != nil {
+		return result, safe
 	}
 	ids := make([]int64, len(platformMessageIDs))
 	for n, id := range platformMessageIDs {
@@ -34,12 +33,18 @@ func (i *instance) Delete(ctx context.Context, to string, platformMessageIDs []s
 		}
 		ids[n] = parsed
 	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	if safe := i.checkChatType(ctx, target); safe != nil {
+		return result, safe
+	}
 
 	// 2. 按 Bot API 批量上限顺序撤回；失败时后续批次保持未尝试。
 	for start := 0; start < len(ids); start += maxDeleteMessages {
 		end := min(start+maxDeleteMessages, len(ids))
 		var accepted bool
-		err := i.client.call(ctx, "deleteMessages", map[string]any{"chat_id": chatID, "message_ids": ids[start:end]}, &accepted)
+		err := i.client.call(ctx, "deleteMessages", map[string]any{"chat_id": target.id, "message_ids": ids[start:end]}, &accepted)
 		if err == nil && !accepted {
 			err = errors.New("telegram deleteMessages returned false")
 		}

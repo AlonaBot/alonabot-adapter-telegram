@@ -101,7 +101,7 @@ func (s *Server) SetChatAdministrators(chatID int64, status int, members ...json
 	s.administrators[chatID] = chatAdministrators{status: status, members: copied}
 }
 
-// Calls 返回给定 Bot API 方法的累计调用次数。
+// Calls 返回给定 Bot API 方法的累计调用次数。以 GET getChat 单独统计会话类型查询。
 func (s *Server) Calls(method string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -198,8 +198,12 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	method := strings.TrimPrefix(r.URL.Path, prefix)
+	callKey := method
+	if r.Method == http.MethodGet && method == "getChat" {
+		callKey = chatTypeLookupCall
+	}
 	s.mu.Lock()
-	s.calls[method]++
+	s.calls[callKey]++
 	s.mu.Unlock()
 	switch method {
 	case "getMe":
@@ -218,7 +222,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.getFile(w, r)
 	case "sendMessage", "sendPhoto", "sendVideo", "sendVoice", "sendAnimation", "sendDocument", "sendMediaGroup", "editMessageReplyMarkup", "editMessageText", "answerCallbackQuery",
 		"deleteMessages", "banChatMember", "unbanChatMember", "restrictChatMember", "pinChatMessage", "unpinChatMessage", "setMessageReaction", "getChat", "getChatMember", "getChatMemberCount", "setChatTitle", "leaveChat", "sendChatAction", "sendMessageDraft", "setMyCommands", "getMyCommands", "deleteMyCommands":
-		s.sendMessage(w, r, method)
+		s.sendMessage(w, r, method, callKey)
 	case "getChatAdministrators":
 		s.getChatAdministrators(w, r)
 	default:

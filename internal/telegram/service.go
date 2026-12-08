@@ -5,24 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	events "github.com/AlonaBot/AlonaBot/sdk/event"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/event"
 )
-
-// eventDefinitions 保留平台服务事件的名称、v1 载荷与类型化 Schema。
-func eventDefinitions() []adapter.EventDefinition {
-	return []adapter.EventDefinition{
-		events.Define[event.ForumTopicCreated](event.ForumTopicCreatedName, 1),
-		events.Define[event.ForumTopicEdited](event.ForumTopicEditedName, 1),
-		events.Define[event.ForumTopicClosed](event.ForumTopicClosedName, 1),
-		events.Define[event.ForumTopicReopened](event.ForumTopicReopenedName, 1),
-		events.Define[event.MessagePinned](event.MessagePinnedName, 1),
-		events.Define[event.ChatTitleChanged](event.ChatTitleChangedName, 1),
-		events.Define[event.ChatMigrated](event.ChatMigratedName, 1),
-	}
-}
 
 // Bot API Message 的服务字段；位置、投票、giveaway 等普通内容保留空 Chain 与原始载荷。
 const serviceFields = `new_chat_members left_chat_member chat_owner_left chat_owner_changed new_chat_title new_chat_photo
@@ -52,30 +37,32 @@ func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) 
 	if name == "" {
 		return nil, false, nil
 	}
-	thread := ""
-	if received.ThreadID != nil {
-		thread = strconv.FormatInt(*received.ThreadID, 10)
-	}
 
-	// 2. 仅映射已声明的服务事件，数字 ID 在这里转换为插件侧字符串。
-	var payload any
+	// 2. 绑定原消息的 Actor、会话与话题，按类型化声明生成事件。
+	base := i.baseEvent(received.Chat, received.Date, received.From)
+	base.Session = i.messageSession(received)
+	if received.SenderChat != nil {
+		base.Actor = nil
+	}
+	var result *msg.Event
+	var err error
 	switch name {
 	case "forum_topic_created":
-		p := event.ForumTopicCreated{}
+		p := event.ForumTopicCreatedPayload{}
 		if err := json.Unmarshal(fields[name], &p); err != nil {
 			return nil, true, err
 		}
-		payload = p
+		result, err = event.ForumTopicCreated.New(*base, p)
 	case "forum_topic_edited":
-		p := event.ForumTopicEdited{}
+		p := event.ForumTopicEditedPayload{}
 		if err := json.Unmarshal(fields[name], &p); err != nil {
 			return nil, true, err
 		}
-		payload = p
+		result, err = event.ForumTopicEdited.New(*base, p)
 	case "forum_topic_closed":
-		payload = event.ForumTopicClosed{}
+		result, err = event.ForumTopicClosed.New(*base, event.ForumTopicClosedPayload{})
 	case "forum_topic_reopened":
-		payload = event.ForumTopicReopened{}
+		result, err = event.ForumTopicReopened.New(*base, event.ForumTopicReopenedPayload{})
 	case "pinned_message":
 		var pinned struct {
 			ID int64 `json:"message_id"`
@@ -83,39 +70,22 @@ func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) 
 		if err := json.Unmarshal(fields[name], &pinned); err != nil {
 			return nil, true, err
 		}
-		name = "message_pinned"
-		payload = event.MessagePinned{MessageID: strconv.FormatInt(pinned.ID, 10)}
+		result, err = event.MessagePinned.New(*base, event.MessagePinnedPayload{MessageID: strconv.FormatInt(pinned.ID, 10)})
 	case "new_chat_title":
 		var title string
 		if err := json.Unmarshal(fields[name], &title); err != nil {
 			return nil, true, err
 		}
-		name = "chat_title_changed"
-		payload = event.ChatTitleChanged{NewChatTitle: title}
+		result, err = event.ChatTitleChanged.New(*base, event.ChatTitleChangedPayload{NewChatTitle: title})
 	case "migrate_from_chat_id":
 		var old int64
 		if err := json.Unmarshal(fields[name], &old); err != nil {
 			return nil, true, err
 		}
-		name = "chat_migrated"
-		payload = event.ChatMigrated{MigrateFromChatID: strconv.FormatInt(old, 10)}
+		result, err = event.ChatMigrated.New(*base, event.ChatMigratedPayload{MigrateFromChatID: strconv.FormatInt(old, 10)})
 	default:
 		return nil, true, nil
 	}
 
-	// 3. 绑定原消息的 Actor、会话与话题，载荷按声明类型编码。
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		return nil, true, err
-	}
-	e := i.baseEvent(received.Chat, received.Date, received.From)
-	if received.SenderChat != nil {
-		e.Actor = nil
-	}
-	if thread != "" && received.IsTopicMessage {
-		e.Session = msg.SID(AdapterID, strconv.FormatInt(received.Chat.ID, 10), thread)
-	}
-	e.Type = "telegram." + name
-	e.Payload = &msg.AdapterEventPayload{Version: 1, PayloadJSON: string(encoded)}
-	return e, true, nil
+	return result, true, err
 }

@@ -1,13 +1,12 @@
 package telegram
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
 )
 
 // Telegram Bot API 的发送文本、caption 和 callback_data 上限。
@@ -15,7 +14,6 @@ const (
 	maxTextUTF16     = 4096
 	maxCaptionUTF16  = 1024
 	maxCallbackBytes = 64
-	markdownMode     = "MarkdownV2"
 )
 
 func planError(code errcode.Code, message string) *errcode.Error {
@@ -31,108 +29,22 @@ func decimalID(value string) (int64, bool) {
 	return id, err == nil
 }
 
-func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
-
-func entityBoundary(text string, offset uint64) bool {
-	var position uint64
-	for _, r := range text {
-		if position == offset {
-			return true
-		}
-		position += uint64(utf16.RuneLen(r))
-	}
-	return position == offset
-}
-
-func renderEntity(text string, entity msg.TextEntity, base int) (map[string]any, *errcode.Error) {
-	start, length := uint64(entity.OffsetUTF16), uint64(entity.LengthUTF16)
-	end := start + length
-	if length == 0 || end > uint64(utf16Length(text)) || !entityBoundary(text, start) || !entityBoundary(text, end) {
-		return nil, invalidPlan("invalid UTF-16 entity range")
-	}
-	names := map[msg.EntityType]string{
-		msg.EntityBold: "bold", msg.EntityItalic: "italic",
-		msg.EntityUnderline: "underline", msg.EntityStrikethrough: "strikethrough",
-		msg.EntitySpoiler: "spoiler", msg.EntityCode: "code", msg.EntityPre: "pre",
-		msg.EntityTextLink: "text_link", msg.EntityTextMention: "text_mention",
-	}
-	name, ok := names[entity.Type]
-	if !ok {
-		return nil, planError(errcode.Unsupported, "unsupported text entity")
-	}
-	result := map[string]any{"type": name, "offset": base + int(start), "length": int(length)}
-	switch entity.Type {
-	case msg.EntityTextLink:
-		if entity.URL == "" {
-			return nil, invalidPlan("text_link requires url")
-		}
-		result["url"] = entity.URL
-	case msg.EntityTextMention:
-		if entity.ExternalUserID == "" {
-			return nil, invalidPlan("text_mention requires external_user_id")
-		}
-		id, ok := decimalID(entity.ExternalUserID)
-		if !ok {
-			return nil, planError(errcode.Unsupported, "telegram mention requires a decimal user ID")
-		}
-		result["user"] = map[string]any{"id": id}
-	case msg.EntityPre:
-		if entity.Language != "" {
-			result["language"] = entity.Language
-		}
-	}
-	return result, nil
-}
-
-func escapeMarkdown(text string) string {
-	var result strings.Builder
-	for _, r := range text {
-		if strings.ContainsRune("_*[]()~`>#+-=|{}.!\\", r) {
-			result.WriteByte('\\')
-		}
-		result.WriteRune(r)
-	}
-	return result.String()
-}
-
 func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
-	// 1. 确定整段格式，避免合并后把普通文字解释为 Markdown。
-	markdown := false
-	for _, segment := range segments {
-		if text, ok := segment.(msg.TextSegment); ok && text.Format == msg.FormatMarkdown {
-			markdown = true
-		}
-	}
+	// 1. 合并文本和提及，将实体偏移平移到合并后的位置。
 	var output strings.Builder
 	var entities []map[string]any
 	units := 0
 	for _, segment := range segments {
 		if text, ok := segment.(msg.TextSegment); ok {
-			switch text.Format {
-			case msg.TextFormat(0), msg.FormatPlain:
-			case msg.FormatMarkdown:
-				if len(text.Entities) > 0 {
-					return nil, invalidPlan("markdown cannot include entities")
-				}
-			default:
-				return nil, planError(errcode.Unsupported, "unsupported text format")
-			}
 			for _, entity := range text.Entities {
-				rendered, err := renderEntity(text.Text, entity, units)
+				rendered, err := telegramtext.Entity(text.Text, entity, units)
 				if err != nil {
 					return nil, err
 				}
 				entities = append(entities, rendered)
 			}
-			if markdown && len(text.Entities) > 0 {
-				return nil, planError(errcode.Unsupported, "markdown cannot be combined with explicit entities")
-			}
-			if markdown && text.Format != msg.FormatMarkdown {
-				output.WriteString(escapeMarkdown(text.Text))
-			} else {
-				output.WriteString(text.Text)
-			}
-			units += utf16Length(text.Text)
+			output.WriteString(text.Text)
+			units += telegramtext.UTF16Length(text.Text)
 			continue
 		}
 		mention, ok := segment.(msg.MentionSegment)
@@ -150,13 +62,9 @@ func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
 		if display == "" {
 			return nil, invalidPlan("mention display must not be empty")
 		}
-		length := utf16Length(display)
-		if markdown {
-			fmt.Fprintf(&output, "[%s](tg://user?id=%d)", escapeMarkdown(display), id)
-		} else {
-			output.WriteString(display)
-			entities = append(entities, map[string]any{"type": "text_mention", "offset": units, "length": length, "user": map[string]any{"id": id}})
-		}
+		length := telegramtext.UTF16Length(display)
+		output.WriteString(display)
+		entities = append(entities, map[string]any{"type": "text_mention", "offset": units, "length": length, "user": map[string]any{"id": id}})
 		units += length
 	}
 
@@ -165,9 +73,7 @@ func renderText(segments msg.Chain) (map[string]any, *errcode.Error) {
 		return nil, invalidPlan("telegram text exceeds UTF-16 length limits")
 	}
 	result := map[string]any{"text": output.String()}
-	if markdown {
-		result["parse_mode"] = markdownMode
-	} else if len(entities) > 0 {
+	if len(entities) > 0 {
 		result["entities"] = entities
 	}
 	return result, nil

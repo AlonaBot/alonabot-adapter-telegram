@@ -12,10 +12,12 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
 )
 
 // maxChatTitleRunes 遵循 Bot API setChatTitle 的字符数上限。
 const maxChatTitleRunes = 128
+const getChatMethod = "getChat"
 
 // actionBindings 将现有 v1 动作逐一绑定到账号实例，保留平台结果的原始 JSON。
 func actionBindings() []adapter.ActionBinding[*instance] {
@@ -39,7 +41,7 @@ func actionBindings() []adapter.ActionBinding[*instance] {
 
 // bindAction 以类型化定义接入既有动作执行器，结果原文和平台错误同时交还 SDK。
 func bindAction[P, R any](name string) adapter.ActionBinding[*instance] {
-	definition := platform.Define[P, R](name, 1, platform.ScopeChat)
+	definition := platform.Action[P, R](name, 1, platform.ScopeChat)
 	return adapter.HandleAction(definition, func(i *instance, ctx context.Context, to string, params P) (*platform.Result[R], *errcode.Error) {
 		// 1. 将已解码的类型化参数交给既有 Bot API 边界校验。
 		raw, err := definition.EncodeParams(params)
@@ -60,7 +62,7 @@ var actionMethods = map[string]string{
 	"telegram.ban_chat_member": "banChatMember", "telegram.unban_chat_member": "unbanChatMember",
 	"telegram.restrict_chat_member": "restrictChatMember", "telegram.pin_chat_message": "pinChatMessage",
 	"telegram.unpin_chat_message": "unpinChatMessage", "telegram.set_message_reaction": "setMessageReaction",
-	"telegram.get_chat": "getChat", "telegram.get_chat_member": "getChatMember",
+	"telegram.get_chat": getChatMethod, "telegram.get_chat_member": "getChatMember",
 	"telegram.get_chat_member_count": "getChatMemberCount", "telegram.get_chat_administrators": "getChatAdministrators",
 	"telegram.set_chat_title": "setChatTitle", "telegram.leave_chat": "leaveChat",
 	"telegram.send_chat_action": "sendChatAction", "telegram.send_message_draft": "sendMessageDraft",
@@ -74,10 +76,9 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 	if !ok || version != 1 {
 		return nil, planError(errcode.Unsupported, "unsupported telegram action or version")
 	}
-	_, chat, thread, err := msg.ParseSID(to)
-	chatID, valid := decimalID(chat)
-	if err != nil || !valid {
-		return nil, invalidPlan("telegram action requires a decimal chat_id")
+	target, safe := parseChatTarget(to)
+	if safe != nil {
+		return nil, safe
 	}
 	var params map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -85,7 +86,7 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 	if err := decoder.Decode(&params); err != nil || params == nil {
 		return nil, invalidPlan("action params must be an object")
 	}
-	params["chat_id"] = chatID
+	params["chat_id"] = target.id
 	switch method {
 	case "banChatMember", "unbanChatMember", "restrictChatMember", "getChatMember":
 		id, ok := params["user_id"].(string)
@@ -117,9 +118,6 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 			return nil, invalidPlan("unsupported chat action")
 		}
 	case "sendMessageDraft":
-		if chatID <= 0 {
-			return nil, planError(errcode.Unsupported, "drafts require a private chat")
-		}
 		draft, _ := params["draft_id"].(string)
 		id, valid := decimalID(draft)
 		if !valid || id == 0 {
@@ -127,18 +125,18 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 		}
 		params["draft_id"] = id
 		text, ok := params["text"].(string)
-		if !ok || utf16Length(text) > maxTextUTF16 {
+		if !ok || telegramtext.UTF16Length(text) > maxTextUTF16 {
 			return nil, invalidPlan("draft text exceeds Telegram limits")
 		}
-		if mode, _ := params["parse_mode"].(string); mode != "" && mode != "MarkdownV2" && mode != "Markdown" && mode != "HTML" {
+		if mode, _ := params["parse_mode"].(string); mode != "" && mode != "Markdown" && mode != "HTML" {
 			return nil, invalidPlan("unsupported draft parse_mode")
 		}
 	}
 
 	// 2. 仅输入状态和草稿携带话题；回应与文本实体按 Bot API 边界验证。
 	if method == "sendChatAction" || method == "sendMessageDraft" {
-		if thread != "" {
-			id, valid := decimalID(thread)
+		if target.thread != "" {
+			id, valid := decimalID(target.thread)
 			if !valid || id <= 0 {
 				return nil, invalidPlan("thread_id must be a positive decimal string")
 			}
@@ -188,15 +186,30 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 		}
 	}
 
-	// 3. 保留平台原始结果，成员管理成功后作废接收侧共用的权限缓存。
+	// 3. 核对平台会话身份，类型查询动作直接按 Telegram ID 执行。
+	if method != getChatMethod {
+		if safe := i.checkChatType(ctx, target); safe != nil {
+			return nil, safe
+		}
+	}
+	if method == "sendMessageDraft" && target.chatType != msg.ChatPrivate {
+		return nil, planError(errcode.Unsupported, "drafts require a private chat")
+	}
+
+	// 4. 保留平台原始结果，同步已知会话类型和管理员缓存。
 	var result json.RawMessage
 	if err := i.client.call(ctx, method, params, &result); err != nil {
 		return result, i.platformSendError(ctx, err)
 	}
 	switch method {
+	case getChatMethod:
+		var chat telegramChat
+		if err := json.Unmarshal(result, &chat); err == nil && chat.ID == target.id {
+			i.rememberChatType(chat)
+		}
 	case "banChatMember", "unbanChatMember", "restrictChatMember":
 		i.administratorsMu.Lock()
-		delete(i.administrators, chatID)
+		delete(i.administrators, target.id)
 		i.administratorsMu.Unlock()
 	}
 	return result, nil

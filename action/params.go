@@ -87,7 +87,7 @@ type SendChatActionParams struct {
 type SendMessageDraftParams struct {
 	DraftID    string       `json:"draft_id"`
 	Text       string       `json:"text"`
-	ParseMode  string       `json:"parse_mode,omitempty"`
+	ParseMode  string       `json:"parse_mode,omitempty"` // 留空使用纯文本或 Entities，也可填写 Markdown 或 HTML。
 	Entities   []TextEntity `json:"entities,omitempty"`
 	CanStop    bool         `json:"can_stop,omitempty"`
 	KeepOnStop bool         `json:"keep_on_stop,omitempty"`

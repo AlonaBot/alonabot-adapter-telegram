@@ -32,14 +32,13 @@ func (i *instance) callback(ctx context.Context, queryJSON json.RawMessage, upda
 		slog.Info("Telegram skipped a callback without a chat message", "adapter_instance_id", i.id, "update_id", updateID)
 		return nil, nil
 	}
+	i.rememberChatType(query.Message.Chat)
 	event := i.baseEvent(query.Message.Chat, 0, query.From)
 	event.OccurredAt = i.now()
-	if query.Message.IsTopicMessage && query.Message.ThreadID != nil {
-		event.Session = msg.SID(AdapterID, strconv.FormatInt(query.Message.Chat.ID, 10), strconv.FormatInt(*query.Message.ThreadID, 10))
-	}
+	event.Session = i.messageSession(query.Message)
 	event.Type = "button.clicked"
 	event.Payload = &msg.ButtonClickedPayload{
-		Value: query.Data, CallbackQueryID: query.ID,
+		Value: query.Data, CallbackID: query.ID,
 		OriginPlatformMessageID: strconv.FormatInt(query.Message.ID, 10),
 	}
 	i.source(event, updateID, raw)

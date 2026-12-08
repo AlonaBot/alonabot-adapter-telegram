@@ -18,7 +18,7 @@ func TestCommandMenu(t *testing.T) {
 	if config := running.CommandMenuConfig(); !config.AutoSyncCommands || !config.ClearCommandsOnDisable {
 		t.Fatalf("defaults=%+v", config)
 	}
-	scopes := []adapter.CommandMenuScope{{Type: "chat", ChatID: "-9"}, {Type: "chat_administrators", ChatID: "-9"}, {Type: "chat_member", ChatID: "-9", UserID: "7"}}
+	scopes := []adapter.CommandMenuScope{{Type: "chat", ChatID: "group:-9"}, {Type: "chat_administrators", ChatID: "group:-9"}, {Type: "chat_member", ChatID: "group:-9", UserID: "7"}}
 	for _, scope := range scopes {
 		for _, language := range []string{"", "en", "zh"} {
 			want := []adapter.CommandMenuEntry{{Name: "help", Description: "Help " + string(scope.Type) + language}}
@@ -86,7 +86,7 @@ func TestCommandMenu(t *testing.T) {
 	before = len(server.MenuRequests())
 	for _, bad := range []adapter.CommandMenu{
 		{Scope: scope, LanguageCode: "en-US"},
-		{Scope: adapter.CommandMenuScope{Type: "chat_member", ChatID: "-9"}},
+		{Scope: adapter.CommandMenuScope{Type: "chat_member", ChatID: "group:-9"}},
 		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "Bad", Description: "Description"}}},
 		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "good", Description: ""}}},
 		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "good", Description: "a"}, {Name: "good", Description: "b"}}},
