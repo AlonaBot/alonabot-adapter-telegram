@@ -8,6 +8,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 // Bot API setMyCommands 规定菜单条目数、命令名字节数和描述字符数。
@@ -22,7 +23,7 @@ var _ adapter.CommandMenuController = (*instance)(nil)
 // CommandMenuConfig 上报已解析的实例配置；模式、所有权和串行执行由 Core 管理。
 func (i *instance) CommandMenuConfig() adapter.CommandMenuConfig { return i.commandConfig }
 
-func commandMenuParams(scope adapter.CommandMenuScope, language string) (map[string]any, *errcode.Error) {
+func (i *instance) commandMenuParams(scope adapter.CommandMenuScope, language string) (map[string]any, *errcode.Error) {
 	position := map[string]any{"type": scope.Type}
 	switch scope.Type {
 	case "default":
@@ -30,9 +31,10 @@ func commandMenuParams(scope adapter.CommandMenuScope, language string) (map[str
 			return nil, invalidPlan("default scope must not contain chat_id or user_id")
 		}
 	case "chat", "chat_administrators", "chat_member":
-		id, valid := decimalID(scope.ChatID)
-		if !valid || id == 0 {
-			return nil, invalidPlan("menu scope requires a non-zero decimal chat_id")
+		_, _, chat, thread, err := msg.ParseSID(i.id + ":" + scope.ChatID)
+		id, valid := decimalID(chat)
+		if err != nil || thread != "" || !valid || id == 0 {
+			return nil, invalidPlan("menu scope requires type:chat_id with a non-zero decimal chat ID and no topic")
 		}
 		position["chat_id"] = id
 		if scope.Type == "chat_member" {
@@ -61,7 +63,7 @@ type botCommand struct {
 // SetCommandMenu 在首个请求前验证整份菜单；空集合也按原位置整份覆盖。
 func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu) *errcode.Error {
 	// 1. 完整验证菜单，确保后续条目失败时平台仍保留原菜单。
-	params, safe := commandMenuParams(menu.Scope, menu.LanguageCode)
+	params, safe := i.commandMenuParams(menu.Scope, menu.LanguageCode)
 	if safe != nil {
 		return safe
 	}
@@ -106,7 +108,7 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 
 // GetCommandMenu 读取指定 scope 和语言的完整当前菜单。
 func (i *instance) GetCommandMenu(ctx context.Context, scope adapter.CommandMenuScope, languageCode string) ([]adapter.CommandMenuEntry, *errcode.Error) {
-	params, safe := commandMenuParams(scope, languageCode)
+	params, safe := i.commandMenuParams(scope, languageCode)
 	if safe != nil {
 		return nil, safe
 	}
@@ -126,7 +128,7 @@ func (i *instance) GetCommandMenu(ctx context.Context, scope adapter.CommandMenu
 
 // DeleteCommandMenu 只删除显式位置，错误交给 Core 保留及重处理。
 func (i *instance) DeleteCommandMenu(ctx context.Context, scope adapter.CommandMenuScope, languageCode string) *errcode.Error {
-	params, safe := commandMenuParams(scope, languageCode)
+	params, safe := i.commandMenuParams(scope, languageCode)
 	if safe != nil {
 		return safe
 	}

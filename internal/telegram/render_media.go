@@ -10,6 +10,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
 )
 
 // plannedUpload 描述一个 multipart 文件；发送时读取 token，或直接写入内联 content。
@@ -124,7 +125,7 @@ func checkMedia(segment msg.Segment) ([]byte, *errcode.Error) {
 	if file, ok := segment.(msg.FileSegment); ok && strings.ContainsAny(file.Filename, "/\\") {
 		return nil, invalidPlan("file filename must not contain a path")
 	}
-	if utf16Length(caption) > maxCaptionUTF16 {
+	if telegramtext.UTF16Length(caption) > maxCaptionUTF16 {
 		return nil, invalidPlan("telegram caption exceeds UTF-16 length limit")
 	}
 

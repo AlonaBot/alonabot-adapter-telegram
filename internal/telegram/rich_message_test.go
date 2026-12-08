@@ -27,13 +27,13 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 
 	// 2. 发送引用、相册、正文和已签发按钮组成的完整消息链。
 	chain := msg.Chain{
-		msg.Quote(msg.Ref("telegram:-123", "42", "")),
+		msg.Quote(msg.Ref("rich-instance:group:-123", "42")),
 		msg.ImageURL("https://example.com/first.jpg"),
 		msg.ImageURL("https://example.com/second.jpg"),
 		msg.Text("Choose an option"),
 		msg.Buttons([]msg.Button{{Label: "Continue", CoreToken: "issued-token"}}),
 	}
-	result, safe := running.Send(context.Background(), "telegram:-123", chain)
+	result, safe := running.Send(context.Background(), "rich-instance:group:-123", chain)
 	if safe != nil || result.Status != msg.SendAccepted || len(result.PartResults) != 2 {
 		t.Fatalf("send: result=%+v error=%v", result, safe)
 	}

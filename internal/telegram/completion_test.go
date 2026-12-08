@@ -16,7 +16,6 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
-	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -50,7 +49,7 @@ func TestMediaSources(t *testing.T) {
 		msg.Image(source("photo-c")), msg.Text("last"),
 		msg.Buttons([]msg.Button{msg.URLButton("Open", "https://example.test"), {Label: "Callback", CoreToken: "core-token"}}),
 	}
-	result, safe := running.Send(t.Context(), "telegram:9", chain)
+	result, safe := running.Send(t.Context(), "test-instance:private:9", chain)
 	if safe != nil || result.Status != msg.SendAccepted {
 		t.Fatalf("send: %+v %v", result, safe)
 	}
@@ -90,12 +89,12 @@ func TestMediaSources(t *testing.T) {
 		t.Fatalf("buttons=%+v", buttons)
 	}
 	before := len(requests)
-	_, safe = running.Send(t.Context(), "telegram:9", msg.Chain{msg.Text("before"), msg.Image(msg.MediaSource{InlineBase64: "invalid!"})})
+	_, safe = running.Send(t.Context(), "test-instance:private:9", msg.Chain{msg.Text("before"), msg.Image(msg.MediaSource{InlineBase64: "invalid!"})})
 	if safe == nil || len(server.Requests()) != before {
 		t.Fatal("invalid later source caused a partial send")
 	}
 	filename := `报告"2026".txt`
-	_, safe = running.Send(t.Context(), "telegram:9", msg.Chain{msg.File(msg.MediaSource{MediaRef: "document", MIME: "text/plain"}, filename)})
+	_, safe = running.Send(t.Context(), "test-instance:private:9", msg.Chain{msg.File(msg.MediaSource{MediaRef: "document", MIME: "text/plain"}, filename)})
 	if safe != nil {
 		t.Fatal(safe)
 	}
@@ -139,7 +138,7 @@ func TestStreamingFailure(t *testing.T) {
 			if cancelRead {
 				go func() { <-core.entered; cancel() }() // 确认进入取件后再取消，覆盖 pipe 退出路径。
 			}
-			result, safe := running.Send(ctx, "telegram:9", msg.Chain{msg.Image(msg.MediaSource{MediaRef: "token"}), msg.Text("after")})
+			result, safe := running.Send(ctx, "test-instance:private:9", msg.Chain{msg.Image(msg.MediaSource{MediaRef: "token"}), msg.Text("after")})
 			if safe == nil || result.Status == msg.SendAccepted || len(result.PartResults) != 2 || result.PartResults[1].Status != msg.PartNotAttempted {
 				t.Fatalf("result=%+v error=%v", result, safe)
 			}
@@ -172,7 +171,7 @@ func TestDeleteBatches(t *testing.T) {
 			for n := range ids {
 				ids[n] = strconv.Itoa(n + 1)
 			}
-			result, safe := running.Delete(t.Context(), "telegram:-9#77", ids)
+			result, safe := running.Delete(t.Context(), "test-instance:group:-9#77", ids)
 			if (safe != nil) != (scenario.failure != "") || len(result.Items) != len(ids) {
 				t.Fatalf("delete=%+v %v", result, safe)
 			}
@@ -206,7 +205,7 @@ func TestDeleteBatches(t *testing.T) {
 				}
 			}
 			before := len(requests)
-			_, safe = running.Delete(t.Context(), "telegram:-9", []string{"1", "bad"})
+			_, safe = running.Delete(t.Context(), "test-instance:group:-9", []string{"1", "bad"})
 			if safe == nil || len(server.Requests()) != before {
 				t.Fatal("invalid delete was attempted")
 			}
@@ -220,7 +219,7 @@ type instanceActionCaller struct {
 }
 
 // CallAction 经冻结的类型化注册表调用已启动实例，保留原始结果及平台错误。
-func (c instanceActionCaller) CallAction(to, name string, version uint32, params any, _ ...sendapi.Option) (json.RawMessage, error) {
+func (c instanceActionCaller) CallAction(to, name string, version uint32, params any) (json.RawMessage, error) {
 	// 1. 使用真实 Adapter 声明冻结动作分发，编码公开入口提供的参数。
 	binding := adapter.Bind(New())
 	if _, err := binding.Freeze(); err != nil {
@@ -245,8 +244,8 @@ func TestPlatformActions(t *testing.T) {
 	server.SetChatAdministrators(-9, 200, json.RawMessage(`{"status":"administrator","user":{"id":7,"is_bot":false,"first_name":"Admin"}}`))
 	running := startCompletion(t, server, newRecordingCore())
 	caller := instanceActionCaller{instance: running, ctx: t.Context()}
-	to := "telegram:-9#77"
-	ref := msg.Ref(to, "42", "test-instance")
+	to := "test-instance:group:-9#77"
+	ref := msg.Ref(to, "42")
 	cases := []struct {
 		name string
 		call func() error
@@ -313,7 +312,7 @@ func TestPlatformActions(t *testing.T) {
 			return err
 		}},
 		{"sendMessageDraft", func() error {
-			_, err := action.SendMessageDraft(caller, "telegram:9#77", action.SendMessageDraftParams{DraftID: "123", Text: "partial", CanStop: true})
+			_, err := action.SendMessageDraft(caller, "test-instance:private:9#77", action.SendMessageDraftParams{DraftID: "123", Text: "partial", CanStop: true})
 			return err
 		}},
 	}
@@ -347,21 +346,21 @@ func TestPlatformActions(t *testing.T) {
 	}
 	full := json.RawMessage(`{"id":4503599627370495,"type":"private","new_platform_field":{"value":1234567890123456789}}`)
 	server.SetResult("getChat", full)
-	raw, err := action.Call(caller, "telegram:9", "telegram.get_chat", action.Empty{})
+	raw, err := action.Call(caller, "test-instance:private:9", "telegram.get_chat", action.Empty{})
 	if err != nil || !bytes.Equal(raw, full) {
 		t.Fatalf("raw result=%s %v", raw, err)
 	}
-	chat, err := action.GetChat(caller, "telegram:9")
+	chat, err := action.GetChat(caller, "test-instance:private:9")
 	if err != nil || chat.ID != "4503599627370495" {
 		t.Fatalf("typed id=%+v %v", chat, err)
 	}
 	server.FailMethod("getChat", server.Calls("getChat")+1, 400, "action rejected with partial result")
-	raw, err = action.Call(caller, "telegram:9", "telegram.get_chat", action.Empty{})
+	raw, err = action.Call(caller, "test-instance:private:9", "telegram.get_chat", action.Empty{})
 	if err == nil || !bytes.Equal(raw, full) {
 		t.Fatalf("partial raw result=%s %v", raw, err)
 	}
 	server.FailMethod("getChat", server.Calls("getChat")+1, 403, "typed action rejected with partial result")
-	chat, err = action.GetChat(caller, "telegram:9")
+	chat, err = action.GetChat(caller, "test-instance:private:9")
 	if err == nil || chat.ID != "4503599627370495" {
 		t.Fatalf("typed partial result=%+v %v", chat, err)
 	}
@@ -372,7 +371,7 @@ func TestPlatformActions(t *testing.T) {
 		code     errcode.Code
 	}{
 		{to, "telegram.send_message_draft", action.SendMessageDraftParams{DraftID: "1", Text: "draft"}, errcode.Unsupported},
-		{"telegram:9", "telegram.send_message_draft", action.SendMessageDraftParams{DraftID: "0", Text: "draft"}, errcode.InvalidArgument},
+		{"test-instance:private:9", "telegram.send_message_draft", action.SendMessageDraftParams{DraftID: "0", Text: "draft"}, errcode.InvalidArgument},
 		{to, "telegram.pin_chat_message", action.PinChatMessageParams{MessageID: "bad"}, errcode.InvalidArgument},
 		{to, "telegram.pin_chat_message", action.PinChatMessageParams{MessageID: "0"}, errcode.InvalidArgument},
 	} {
@@ -395,7 +394,7 @@ func TestMemberActionInvalidatesCache(t *testing.T) {
 		running.administratorsMu.Lock()
 		running.administrators[-9] = administratorCache{fetchedAt: time.Now()}
 		running.administratorsMu.Unlock()
-		_, safe := running.Action(t.Context(), "telegram:-9", name, 1, json.RawMessage(`{"user_id":"7","permissions":{}}`))
+		_, safe := running.Action(t.Context(), "test-instance:group:-9", name, 1, json.RawMessage(`{"user_id":"7","permissions":{}}`))
 		if safe != nil {
 			t.Fatal(safe)
 		}
@@ -473,7 +472,7 @@ func TestServiceEvents(t *testing.T) {
 			}
 			continue
 		}
-		if len(events) != 1 || events[0].Type != test.event || events[0].ChatTitle != "Group" || events[0].Session != "telegram:-9#77" {
+		if len(events) != 1 || events[0].Type != test.event || events[0].ChatTitle != "Group" || events[0].Session != "test:group:-9#77" {
 			t.Fatalf("event=%+v", events)
 		}
 		if test.expected != "" {
@@ -503,10 +502,10 @@ func TestServiceEvents(t *testing.T) {
 func TestDraftHelperCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := action.Typing(ctx, "telegram:9"); !errors.Is(err, context.Canceled) {
+	if err := action.Typing(ctx, "test-instance:private:9"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("typing=%v", err)
 	}
-	if _, err := action.StreamDraft(ctx, "telegram:9", "1", make(chan action.DraftUpdate)); !errors.Is(err, context.Canceled) {
+	if _, err := action.StreamDraft(ctx, "test-instance:private:9", "1", make(chan action.DraftUpdate)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("draft=%v", err)
 	}
 }

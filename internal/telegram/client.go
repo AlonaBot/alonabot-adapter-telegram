@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -121,7 +122,11 @@ func (c *botClient) call(ctx context.Context, method string, request any, result
 	if err != nil {
 		return err
 	}
-	return c.request(ctx, method, "application/json", bytes.NewReader(body), result)
+	return c.request(ctx, http.MethodPost, method, "application/json", bytes.NewReader(body), result)
+}
+
+func (c *botClient) getChat(ctx context.Context, chatID int64, result *telegramChat) error {
+	return c.request(ctx, http.MethodGet, getChatMethod+"?chat_id="+strconv.FormatInt(chatID, 10), "", nil, result)
 }
 
 func (c *botClient) setFileBase(base, token string) error {
@@ -147,7 +152,7 @@ func (c *botClient) multipart(ctx context.Context, method string, params map[str
 	}()
 
 	// 2. 请求结束后取消取件并关闭读端，解除 writer 的阻塞，再汇合两端错误。
-	err := c.request(ctx, method, writer.FormDataContentType(), reader, result)
+	err := c.request(ctx, http.MethodPost, method, writer.FormDataContentType(), reader, result)
 	cancel()
 	reader.CloseWithError(err)
 	writeErr := <-done // 等待写入方退出，避免请求返回后仍继续读取媒体。
@@ -189,12 +194,14 @@ func writeMultipart(ctx context.Context, writer *multipart.Writer, params map[st
 	return writer.Close()
 }
 
-func (c *botClient) request(ctx context.Context, method, contentType string, body io.Reader, result any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+method, body)
+func (c *botClient) request(ctx context.Context, verb, method, contentType string, body io.Reader, result any) error {
+	req, err := http.NewRequestWithContext(ctx, verb, c.base+method, body)
 	if err != nil {
 		return c.safeError(err)
 	}
-	req.Header.Set("Content-Type", contentType)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
 	response, err := c.http.Do(req)
 	if err != nil {
 		return c.safeError(err)

@@ -25,8 +25,16 @@ type sentMessage struct {
 // SendChain 完整预检后依次执行物理操作，失败时返回已发生的结果和安全错误。
 func (i *instance) SendChain(ctx context.Context, to string, chain msg.Chain) (*msg.SendResult, *errcode.Error) {
 	// 1. 校验完整输入链并生成发送计划，预检失败时返回拒绝回执。
-	result := &msg.SendResult{Session: to, AdapterInstanceID: i.id, Status: msg.SendRejected}
-	plan, safe := buildSendPlan(to, chain)
+	result := &msg.SendResult{Session: to, Status: msg.SendRejected}
+	target, safe := parseChatTarget(to)
+	if safe != nil {
+		return result, safe
+	}
+	plan, safe := buildSendPlan(target, chain)
+	if safe != nil {
+		return result, safe
+	}
+	safe = i.checkChatType(ctx, target)
 	if safe != nil {
 		return result, safe
 	}
@@ -101,7 +109,7 @@ func (i *instance) SendChain(ctx context.Context, to string, chain msg.Chain) (*
 	}
 
 	// 4. 由 SDK 汇总实际物理操作，保留失败之后全部未尝试项。
-	receipt := adapter.NewReceipt(to, i.id)
+	receipt := adapter.NewReceipt(to)
 	for _, part := range result.PartResults {
 		receipt.Add(part)
 	}
@@ -175,9 +183,6 @@ func (i *instance) platformSendError(ctx context.Context, err error) *errcode.Er
 func (i *instance) usedSendCapabilities(result *msg.SendResult, operation sendOperation) {
 	// 1. 从当前请求的方法与参数识别实际使用的能力名称。
 	names := []string{"message.send"}
-	if operation.params["parse_mode"] == markdownMode {
-		names = append(names, "message.markdown")
-	}
 	if operation.method == "sendMediaGroup" {
 		names = append(names, "message.album")
 	}

@@ -11,7 +11,18 @@ func (s *Server) actionResult(request Request, chatID any) (any, bool) {
 	case "answerCallbackQuery", "deleteMessages", "banChatMember", "unbanChatMember", "restrictChatMember", "pinChatMessage", "unpinChatMessage", "setMessageReaction", "setChatTitle", "leaveChat", "sendChatAction", "sendMessageDraft":
 		return true, true
 	case "getChat":
-		return map[string]any{"id": chatID, "type": "private", "first_name": "Test"}, true
+		chatType := "private"
+		switch id := chatID.(type) {
+		case float64:
+			if id < 0 {
+				chatType = "supergroup"
+			}
+		case int64:
+			if id < 0 {
+				chatType = "supergroup"
+			}
+		}
+		return map[string]any{"id": chatID, "type": chatType, "first_name": "Test"}, true
 	case "getChatMember":
 		return map[string]any{"status": "member", "user": map[string]any{"id": request.Params["user_id"], "is_bot": false, "first_name": "Test"}}, true
 	case "getChatMemberCount":

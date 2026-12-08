@@ -46,7 +46,7 @@ func TestCallbackDelivery(t *testing.T) {
 	}
 	event := core.events[0]
 	payload := event.Payload.(*msg.ButtonClickedPayload)
-	if event.Type != "button.clicked" || event.SourceEventID != "10" || event.Session != "telegram:-100#8" || event.Actor.ExternalUserID != "7" || event.Actor.AdapterInstanceID != "test-instance" || payload.Value != "opaque-token" || payload.CallbackQueryID != "callback-1" || payload.OriginPlatformMessageID != "42" || payload.ActionID != "" {
+	if event.Type != "button.clicked" || event.SourceEventID != "10" || event.Session != "test-instance:group:-100#8" || event.Actor.ExternalUserID != "7" || event.Actor.AdapterInstanceID != "test-instance" || payload.Value != "opaque-token" || payload.CallbackID != "callback-1" || payload.OriginPlatformMessageID != "42" || payload.ActionID != "" {
 		t.Fatalf("callback event: %v", event)
 	}
 	requests := server.Requests()

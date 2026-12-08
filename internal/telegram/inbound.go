@@ -141,6 +141,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 		edited = received != nil
 	}
 	if received != nil {
+		i.rememberChatType(received.Chat)
 		var envelope map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &envelope); err != nil {
 			return nil, err
@@ -175,6 +176,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 		member = update.ChatMember
 	}
 	if member != nil {
+		i.rememberChatType(member.Chat)
 		if member.Old.present() == member.New.present() {
 			return nil, nil
 		}
@@ -194,6 +196,7 @@ func (i *instance) normalize(raw json.RawMessage) ([]*msg.Event, error) {
 	// 3. 同一个 reaction update 可以新增多项，每项形成一个 reaction.added。
 	var events []*msg.Event
 	if reaction := update.Reaction; reaction != nil {
+		i.rememberChatType(reaction.Chat)
 		old := make(map[telegramReaction]bool, len(reaction.Old))
 		for _, r := range reaction.Old {
 			old[r] = true
@@ -217,20 +220,12 @@ func (i *instance) baseEvent(chat telegramChat, date int64, user *telegramUser) 
 	if date != 0 {
 		occurred = time.Unix(date, 0)
 	}
-	var chatType msg.ChatType
-	switch chat.Type {
-	case "private":
-		chatType = msg.ChatPrivate
-	case groupChat, supergroupChat:
-		chatType = msg.ChatGroup
-	case "channel":
-		chatType = msg.ChatChannel
-	}
+	chatType := chat.chatType()
 	title := chat.Title
 	if chat.Type == "private" {
 		title = strings.TrimSpace(chat.FirstName + " " + chat.LastName)
 	}
-	return &msg.Event{AdapterID: AdapterID, AdapterInstanceID: i.id, AccountID: i.account.ID, Session: msg.SID(AdapterID, strconv.FormatInt(chat.ID, 10), ""), ChatType: chatType, ChatTitle: title, OccurredAt: occurred, Actor: i.actor(user)}
+	return &msg.Event{AdapterID: AdapterID, AdapterInstanceID: i.id, AccountID: i.account.ID, Session: msg.SID(i.id, chatType, strconv.FormatInt(chat.ID, 10), ""), ChatType: chatType, ChatTitle: title, OccurredAt: occurred, Actor: i.actor(user)}
 }
 
 func (*instance) source(event *msg.Event, id int64, raw json.RawMessage) {
@@ -280,7 +275,7 @@ func localeCase(tag string) string {
 func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Event, error) {
 	// 1. 当前消息决定会话与 Actor，引用中的作者只保留为内容来源。
 	event := i.baseEvent(received.Chat, received.Date, received.From)
-	event.Session = received.session()
+	event.Session = i.messageSession(received)
 	if received.SenderChat != nil {
 		event.Actor = nil
 	}
@@ -291,8 +286,9 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 
 	// 2. 引用始终保留实际句柄；仅同会话且内容链非空时附快照，异话题的 Snapshot 留空。
 	if reply := received.Reply; reply != nil {
-		reference := msg.ReferenceSegment{Ref: msg.Ref(reply.session(), strconv.FormatInt(reply.ID, 10), i.id)}
-		if reply.session() == event.Session {
+		replySession := i.messageSession(reply)
+		reference := msg.ReferenceSegment{Ref: msg.Ref(replySession, strconv.FormatInt(reply.ID, 10))}
+		if replySession == event.Session {
 			content, _, err := i.messageChain(reply)
 			if err != nil {
 				return nil, fmt.Errorf("reply_to_message: %w", err)
@@ -326,13 +322,26 @@ func (i *instance) messageEvent(received *telegramMessage, edited bool) (*msg.Ev
 	return event, nil
 }
 
-// session 仅在论坛话题消息带有 ThreadID 时细分会话，其余使用聊天会话。
-func (m *telegramMessage) session() string {
+// messageSession 仅在论坛话题消息带有 ThreadID 时细分会话，其余使用聊天会话。
+func (i *instance) messageSession(m *telegramMessage) string {
 	thread := ""
 	if m.IsTopicMessage && m.ThreadID != nil {
 		thread = strconv.FormatInt(*m.ThreadID, 10)
 	}
-	return msg.SID(AdapterID, strconv.FormatInt(m.Chat.ID, 10), thread)
+	return msg.SID(i.id, m.Chat.chatType(), strconv.FormatInt(m.Chat.ID, 10), thread)
+}
+
+func (chat telegramChat) chatType() msg.ChatType {
+	switch chat.Type {
+	case "private":
+		return msg.ChatPrivate
+	case groupChat, supergroupChat:
+		return msg.ChatGroup
+	case "channel":
+		return msg.ChatChannel
+	default:
+		return msg.ChatUnspecified
+	}
 }
 
 // messageChain 仅归一化当前对象的正文与媒体，返回的 bool 表示是否指向机器人。

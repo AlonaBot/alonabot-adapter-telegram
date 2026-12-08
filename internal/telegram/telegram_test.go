@@ -277,19 +277,20 @@ func TestRoundRebuild(t *testing.T) {
 func TestMessageMetadata(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	messages := []struct {
-		body  string
-		toMe  bool
-		actor bool
+		body    string
+		toMe    bool
+		actor   bool
+		session string
 	}{
-		{`"chat":{"id":-9,"type":"private"},"text":"private"`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"message_id":1,"date":122,"chat":{"id":-9,"type":"group"},"from":{"id":42},"text":"original"}`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"😀 @EXAMPLE_BOT","entities":[{"type":"mention","offset":3,"length":12}]`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"@Example","entities":[{"type":"mention","offset":0,"length":8}]`, false, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"bot","entities":[{"type":"text_mention","offset":0,"length":3,"user":{"id":42}}]`, true, true},
-		{`"chat":{"id":-9,"type":"group"},"text":"hello"`, false, true},
-		{`"chat":{"id":-9,"type":"channel"},"text":"anonymous","sender_chat":{"id":-9}`, false, false},
-		{`"chat":{"id":-9,"type":"supergroup"},"caption":"😀 bold","caption_entities":[{"type":"bold","offset":3,"length":4}],"media_group_id":"album","message_thread_id":77,"is_topic_message":true`, false, true},
-		{`"chat":{"id":-9,"type":"supergroup"},"text":"reply thread","message_thread_id":88`, false, true},
+		{`"chat":{"id":9,"type":"private"},"text":"private"`, true, true, "test-instance:private:9"},
+		{`"chat":{"id":-9,"type":"group"},"text":"reply","reply_to_message":{"message_id":1,"date":122,"chat":{"id":-9,"type":"group"},"from":{"id":42},"text":"original"}`, true, true, "test-instance:group:-9"},
+		{`"chat":{"id":-9,"type":"group"},"text":"😀 @EXAMPLE_BOT","entities":[{"type":"mention","offset":3,"length":12}]`, true, true, "test-instance:group:-9"},
+		{`"chat":{"id":-9,"type":"group"},"text":"@Example","entities":[{"type":"mention","offset":0,"length":8}]`, false, true, "test-instance:group:-9"},
+		{`"chat":{"id":-9,"type":"group"},"text":"bot","entities":[{"type":"text_mention","offset":0,"length":3,"user":{"id":42}}]`, true, true, "test-instance:group:-9"},
+		{`"chat":{"id":-9,"type":"group"},"text":"hello"`, false, true, "test-instance:group:-9"},
+		{`"chat":{"id":-9,"type":"channel"},"text":"anonymous","sender_chat":{"id":-9}`, false, false, "test-instance:channel:-9"},
+		{`"chat":{"id":-9,"type":"supergroup"},"caption":"😀 bold","caption_entities":[{"type":"bold","offset":3,"length":4}],"media_group_id":"album","message_thread_id":77,"is_topic_message":true`, false, true, "test-instance:group:-9#77"},
+		{`"chat":{"id":-9,"type":"supergroup"},"text":"reply thread","message_thread_id":88`, false, true, "test-instance:group:-9"},
 	}
 	for n, c := range messages {
 		server.Push(json.RawMessage(fmt.Sprintf(`{"update_id":%d,"message":{"message_id":%d,"date":123,"from":{"id":7,"username":"reader","language_code":"en-us"},%s}}`, n+1, n+11, c.body)))
@@ -319,16 +320,16 @@ func TestMessageMetadata(t *testing.T) {
 		if e.Actor != nil && (e.Actor.Locale != "en-US" || e.Actor.ExternalUserID != "7" || e.Actor.AdapterInstanceID != "test-instance" || len(e.Actor.Permissions) != 0) {
 			t.Errorf("actor: %v", e.Actor)
 		}
-		if e.AdapterID != AdapterID || e.AdapterInstanceID != "test-instance" || e.AccountID != "42" || (e.Session != "telegram:-9" && e.Session != "telegram:-9#77") || e.ID != "" || e.Source != 0 || len(e.Capabilities) != 0 || e.SourceEventID != strconv.Itoa(n+1) || !json.Valid(e.PlatformPayload) {
+		if e.AdapterID != AdapterID || e.AdapterInstanceID != "test-instance" || e.AccountID != "42" || e.Session != c.session || e.ID != "" || e.Source != 0 || len(e.Capabilities) != 0 || e.SourceEventID != strconv.Itoa(n+1) || !json.Valid(e.PlatformPayload) {
 			t.Errorf("event identity: %v", e)
 		}
 	}
 	album := core.events[len(messages)-2]
 	entity := album.Message.Chain[0].(msg.TextSegment).Entities[0]
-	if album.Message.MediaGroupID != "album" || album.Session != "telegram:-9#77" || entity.OffsetUTF16 != 3 || entity.LengthUTF16 != 4 || entity.Type != msg.EntityBold {
+	if album.Message.MediaGroupID != "album" || album.Session != "test-instance:group:-9#77" || entity.OffsetUTF16 != 3 || entity.LengthUTF16 != 4 || entity.Type != msg.EntityBold {
 		t.Fatalf("album or entity: %v", album)
 	}
-	if target := core.events[len(messages)-1].Session; target != "telegram:-9" {
+	if target := core.events[len(messages)-1].Session; target != "test-instance:group:-9" {
 		t.Fatalf("reply thread target = %v, want no thread_id", target)
 	}
 }
@@ -591,8 +592,9 @@ func TestNonMessageEvents(t *testing.T) {
 			t.Errorf("event %d: %v", n, e)
 		}
 		if n == 1 || n == 2 {
-			if e.Payload.(*msg.EditedPayload).OldChain != nil {
-				t.Fatal("fabricated old chain")
+			payload := e.Payload.(*msg.EditedPayload)
+			if payload.Chain.Text() != "edit" || payload.PlatformMessageID != e.Message.PlatformMessageID {
+				t.Fatalf("edit payload = %+v", payload)
 			}
 		}
 	}

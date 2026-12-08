@@ -33,13 +33,13 @@ func TestEditMessageText(t *testing.T) {
 				indexes = append(indexes, 1)
 				params["reply_markup"] = map[string]any{"inline_keyboard": []any{[]any{map[string]any{"text": "Open", "callback_data": "core-token"}}}}
 			}
-			target := msg.SID(AdapterID, "-123", "99")
+			target := msg.SID("test-instance", msg.ChatGroup, "-123", "99")
 			result, safe := running.Edit(context.Background(), target, "42", chain)
 			requests := server.Requests()
 			if len(requests) != 1 || requests[0].Method != "editMessageText" || !reflect.DeepEqual(requests[0].Params, params) || len(requests[0].Files) != 0 {
 				t.Fatalf("edit requests: %v, want params %v", requests, params)
 			}
-			if result == nil || result.Session != target || result.AdapterInstanceID != "test-instance" || len(result.PartResults) != 1 {
+			if result == nil || result.Session != target || len(result.PartResults) != 1 {
 				t.Fatalf("edit result: %v", result)
 			}
 			part := result.PartResults[0]

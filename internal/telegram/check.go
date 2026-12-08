@@ -20,7 +20,11 @@ func (*instance) CheckMessage(ctx context.Context, to string, chain msg.Chain) (
 		}
 		return msg.SupportUnknown, planError(code, err.Error())
 	}
-	topology, safe := planTopology(to, chain)
+	target, safe := parseChatTarget(to)
+	if safe != nil {
+		return msg.SupportUnsupported, safe
+	}
+	topology, safe := planTopology(target, chain)
 	if safe != nil {
 		return msg.SupportUnsupported, safe
 	}

@@ -120,7 +120,7 @@
       "markdown",
       "mention"
     ],
-    "description": "Adjacent text and mentions share the text limit; explicit entities cannot be mixed with native MarkdownV2. User ID must be decimal."
+    "description": "Adjacent text, rendered Markdown and mentions share the text limit. User ID must be decimal."
   },
   {
     "name": "telegram.media_sources",

@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-Version 0.4.0 requires Core v0.5.0 or later. After installation, add a Telegram account in Core. [adapter_config_schema.json](../adapter_config_schema.json) defines instance settings.
+This version requires the matching Core v0.6.0. After installation, add a Telegram account in Core. [adapter_config_schema.json](../adapter_config_schema.json) defines instance settings.
 
 ## Instance configuration
 
@@ -39,7 +39,7 @@ The Agent `send_message` tool accepts “album → text → buttons”:
 {"parts":[{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"image","source":{"https_url":"https://example.com/second.jpg"}},{"type":"text","text":"Choose an option"},{"type":"buttons","rows":[[{"label":"Continue"}]]}]}
 ```
 
-Core v0.5.0 provides `DescribeMessage` and `CheckMessage`. Read-only checks share grouping and validation with real sends and accept choice buttons before tokens are issued. Core supplies trusted MIME for `media_ref` and `incoming`; missing MIME that determines animation or album topology returns `unknown`. Definite rule violations return `unsupported` with the rule name; determined valid combinations return `supported`. Checking performs no media retrieval or platform requests. Final sends preserve actual delivery results and errors.
+Use `c.GetMessageFormats(sid)` or `send.GetMessageFormats(ctx, sid)` to query outbound formats. Core checks formats and adapter combinations during sends and returns any error with the available receipt. Read-only checks share grouping and validation with real sends and accept choice buttons before tokens are issued. Core supplies trusted MIME for `media_ref` and `incoming`; missing MIME that determines animation or album topology returns `unknown`. Definite rule violations return `unsupported` with the rule name; determined valid combinations return `supported`. Checking performs no media retrieval or platform requests. Final sends preserve actual delivery results and errors.
 
 Inbound voice becomes a voice segment, audio remains a file, animation/video_note become video, and static stickers become images. Animated and video stickers remain in the raw platform payload. Group/channel titles and private-chat names populate `chat_title`.
 
@@ -62,13 +62,19 @@ For example, pin the current message in a handler:
 _, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Chat and topic come from the target conversation. Message operations use message handles; numeric IDs in parameters are decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
+The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Targets use `instance:type:chat_id[#topic]`, for example `mybot:private:777` or `mybot:group:-100123#45`. Use canonical decimal Telegram chat IDs. Positive IDs use `private`, groups and supergroups use `group`, and channels use `channel`. Sends, edits, deletions, and chat-scoped actions return `INVALID_ARGUMENT` if the requested type differs from the platform type. If you only have a negative ID, use `telegram.get_chat` to check the type of an authorized chat. If a call used `send.Via("mybot")`, put the instance in the sid and remove the option. Message operations take a `sid/message_id` handle, for example `mybot:group:-100123#45/42`. Telegram IDs in parameters remain decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
 
-`action.Typing(ctx, to, opts...)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates, opts...)` updates a private-chat draft from `DraftUpdate` values. When updates closes, it sends the final content through `send.Send`. `draftID` is a nonzero decimal string. Temporary drafts use platform actions; the final message runs outbound hooks. `SendMessageDraftParams` also supports `can_stop` and `keep_on_stop`.
+`action.Typing(ctx, to)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates)` updates a private-chat draft, using a nonzero decimal string for `draftID`. Use `action.DraftUpdate{Text: "**Writing**", Markdown: true}` for CommonMark. Omit `Markdown` for plain text. Each update selects its own format. If a Markdown update cannot be parsed or converted to Telegram entities yet, the draft displays its original text. For example, it displays `[Docs]()` until the link has a destination. Closing the input passes the last update to `send.Send`, which validates its format and runs outbound hooks. Pass `send.Options` to configure the final send. Use `message.Markdown("**Body**")` for other outbound Markdown. Direct calls to `SendMessageDraft` accept `Markdown` or `HTML` for `parse_mode`. Leave it empty for plain text or explicit entities. The action also accepts `can_stop` and `keep_on_stop`.
 
 ## Typed events
 
-The public `event` package provides payloads and event-name constants for `ForumTopicCreated`, `ForumTopicEdited`, `ForumTopicClosed`, `ForumTopicReopened`, `MessagePinned`, `ChatTitleChanged`, and `ChatMigrated`. Full names start with `telegram.`, version is 1, payloads use Bot API field names, and numeric IDs are strings. Topic location comes from the event conversation.
+The public `event` package provides typed event declarations for `ForumTopicCreated`, `ForumTopicEdited`, `ForumTopicClosed`, `ForumTopicReopened`, `MessagePinned`, `ChatTitleChanged`, and `ChatMigrated`. Full names start with `telegram.`, version is 1, payloads use Bot API field names, and numeric IDs are strings. Topic location comes from the event conversation. Pass the declaration directly to `On`:
+
+```go
+p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinnedPayload) error {
+    return c.Reply("Pinned " + e.MessageID)
+})
+```
 
 Member service messages only advance the polling cursor; member events come from `chat_member`/`my_chat_member`. Group migration emits an event only in the new supergroup. Other official service fields are enumerated and filtered in `internal/telegram/service.go`. Ordinary messages such as locations and polls retain an empty Chain and their raw payload.
 
@@ -78,14 +84,14 @@ The adapter implements `adapter.CommandMenuController`. `SetCommandMenu`, `GetCo
 
 Automatic mode displays only commands explicitly marked with `CommandBuilder.Menu()`. Core manages visibility, permissions, Profile, prefixes, language, ownership, and lifecycle. The first message in a new chat and joining a group trigger asynchronous publication. Forum topics share the chat menu. The global `default` menu stays empty.
 
-For manual operation, set `auto_sync_commands=false`, subscribe to `CommandMenuReady` from `sdk/event`, then call `sdk/command.Set`, `Get`, `Delete`, or `Status` after readiness. `Sync` reprocesses synchronization or mode-switch errors. Each position consists of account, scope, and language:
+For manual operation, set `auto_sync_commands=false`, subscribe to `sdk/event.CommandMenuReady` with `p.OnAccount`, then call `sdk/command.SetMenu`, `GetMenu`, `DeleteMenu`, or `MenuStatus` after readiness. `SyncMenu` reprocesses synchronization or mode-switch errors. Each position consists of account, scope, and language. Chat scopes use `type:chat_id` in `ChatID`, for example `group:-100123`. Omit the instance and topic.
 
 - `chat`: provide `ChatID`.
 - `chat_administrators`: provide `ChatID`.
 - `chat_member`: provide `ChatID` and `UserID`.
 
-Empty `LanguageCode` means the default language; otherwise use a two-letter lowercase ISO 639-1 code. Each menu accepts up to 100 entries. Command names contain 1–32 lowercase letters, digits, or underscores; descriptions contain 1–256 characters. Invalid or excessive input returns an error and preserves the last successful menu. Set replaces the complete menu at that position; Delete removes only that position. Successful replacement transfers ownership of the whole menu to the plugin.
+Empty `LanguageCode` means the default language; otherwise use a two-letter lowercase ISO 639-1 code. Each menu accepts up to 100 entries. Command names contain 1–32 lowercase letters, digits, or underscores; descriptions contain 1–256 characters. Invalid or excessive input returns an error and preserves the last successful menu. `SetMenu` replaces the complete menu at that position. `DeleteMenu` removes that position. Successful replacement transfers ownership of the whole menu to the plugin.
 
-When switching from automatic to manual, Core drains in-flight writes, clears according to `clear_commands_on_disable`, then announces readiness. Cleanup failures retain their errors and can be reprocessed with explicit Sync. `clear=false` preserves menus until a plugin takes over. First manual startup and manual restarts preserve menus. Leaving a chat deactivates its target; rejoining recreates it. Historical scopes written by external tools need explicit positions for cleanup.
+When switching from automatic to manual, Core drains in-flight writes, clears according to `clear_commands_on_disable`, then announces readiness. Cleanup failures retain their errors and can be reprocessed with `SyncMenu`. `clear=false` preserves menus until a plugin takes over. First manual startup and manual restarts preserve menus. Leaving a chat deactivates its target; rejoining recreates it. Historical scopes written by external tools need explicit positions for cleanup.
 
-Scoped menus require Core v0.2.0. The SDK and packager stay pinned to the reviewed Core commit in `go.mod`. See [development](development.md) for public package and protocol entry points.
+The SDK and packager stay pinned to the reviewed Core commit in `go.mod`. See [development](development.md) for public package and protocol entry points.

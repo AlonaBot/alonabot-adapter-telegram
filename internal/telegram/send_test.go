@@ -43,13 +43,13 @@ func TestSendPlan(t *testing.T) {
 	image := func(token string) msg.Segment { return msg.Image(msg.MediaSource{MediaRef: token}) }
 	chain := func() msg.Chain {
 		return msg.Chain{
-			msg.Quote(msg.Ref("telegram:-123", "42", "")),
+			msg.Quote(msg.Ref("send-instance:group:-123", "42")),
 			text("before"), image("photo-a"), image("photo-b"), text("after"),
 			msg.File(msg.MediaSource{MediaRef: "document"}, "example.bin"),
 			msg.Buttons([]msg.Button{{Label: "Open", CoreToken: "core-token"}}),
 		}
 	}
-	for _, scenario := range []string{"accepted", "second rejected", "first unknown", "long text", "forward", "missing button token", "markdown entities"} {
+	for _, scenario := range []string{"accepted", "second rejected", "first unknown", "long text", "forward", "missing button token", "invalid entity range"} {
 		t.Run(scenario, func(t *testing.T) {
 			// 1. 每个场景启动独立实例与媒体源，注入单一平台或预检故障。
 			server := telegramtest.NewServer(t, "send-test-secret")
@@ -77,16 +77,16 @@ func TestSendPlan(t *testing.T) {
 				expectedCode = errcode.Unsupported
 			case "missing button token":
 				message[6].(msg.ButtonsSegment).Rows[0][0].CoreToken = ""
-			case "markdown entities":
-				segment := msg.TextSegment{Text: "bad", Format: msg.FormatMarkdown, Entities: []msg.TextEntity{{Type: msg.EntityBold, LengthUTF16: 3}}}
+			case "invalid entity range":
+				segment := msg.TextSegment{Text: "bad", Entities: []msg.TextEntity{{Type: msg.EntityBold, LengthUTF16: 4}}}
 				message = append(message, segment)
 			}
 
 			// 2. 经实例发送完整链，读取实际 Bot API 请求与部分回执。
-			target := msg.SID(AdapterID, "-123", "")
+			target := msg.SID("send-instance", msg.ChatGroup, "-123", "")
 			result, safe := running.Send(context.Background(), target, message)
 			requests := server.Requests()
-			if result == nil || result.Session != target || result.AdapterInstanceID != "send-instance" {
+			if result == nil || result.Session != target {
 				t.Fatalf("result target: %v", result)
 			}
 

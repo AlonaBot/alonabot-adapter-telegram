@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+const chatTypeLookupCall = "GET getChat"
+
 // Request 保存一次平台消息、动作或菜单操作的参数和上传文件。
 type Request struct {
 	Method       string
@@ -60,7 +62,8 @@ func (s *Server) SetResult(method string, result json.RawMessage) {
 	s.send.results[method] = slices.Clone(result)
 }
 
-// Requests 按到达顺序返回消息、编辑、回调与动作记录的深副本；菜单操作见 MenuRequests。
+// Requests 按到达顺序返回消息、编辑、回调与动作记录的深副本。
+// 菜单操作见 MenuRequests。会话类型查询单独计入 Calls。
 func (s *Server) Requests() []Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,6 +139,10 @@ func (s *Server) setSendFault(call sendCall, fault sendFault) {
 
 func readSendRequest(r *http.Request, method string) (Request, error) {
 	request := Request{Method: method, Params: make(map[string]any), Files: make(map[string][]byte), FileMetadata: make(map[string]FileMetadata)}
+	if r.Method == http.MethodGet && method == "getChat" {
+		request.Params["chat_id"] = r.URL.Query().Get("chat_id")
+		return request, nil
+	}
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		err := json.NewDecoder(r.Body).Decode(&request.Params)
 		return request, err
@@ -172,7 +179,7 @@ func readSendRequest(r *http.Request, method string) (Request, error) {
 	}
 }
 
-func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, method string) {
+func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, method, callKey string) {
 	// 1. 解析完整请求后，在同一把锁内登记顺序、调用次数和消息 ID。
 	request, err := readSendRequest(r, method)
 	if err != nil {
@@ -215,14 +222,14 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, method stri
 	s.mu.Lock()
 	if method == "setMyCommands" || method == "getMyCommands" || method == "deleteMyCommands" {
 		s.send.menuRequests = append(s.send.menuRequests, request)
-	} else {
+	} else if callKey != chatTypeLookupCall {
 		s.send.requests = append(s.send.requests, request)
 	}
 	if s.send.counts == nil {
 		s.send.counts = make(map[string]int)
 	}
-	s.send.counts[method]++
-	fault := s.send.faults[sendCall{method, s.send.counts[method]}]
+	s.send.counts[callKey]++
+	fault := s.send.faults[sendCall{callKey, s.send.counts[callKey]}]
 	var result any
 	if fault.status == 0 && !fault.drop {
 		var handled bool
