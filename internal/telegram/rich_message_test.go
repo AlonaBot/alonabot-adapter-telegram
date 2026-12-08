@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -19,7 +20,7 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running, err := New().Start(context.Background(), adapter.StartRequest{InstanceID: "rich-instance", ConfigJSON: config}, newRecordingCore())
+	running, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "rich-instance", ConfigJSON: config}, newRecordingCore())
 	if err != nil {
 		t.Fatal(err)
 	}

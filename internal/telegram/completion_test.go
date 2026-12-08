@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
@@ -23,7 +24,7 @@ import (
 // startCompletion 启动真实实例并登记停止清理，供 Bot API 主路径验收共用。
 func startCompletion(t *testing.T, server *telegramtest.Server, core adapter.Core) *instance {
 	t.Helper()
-	running, err := New().Start(t.Context(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(t.Context(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ type instanceActionCaller struct {
 // CallAction 经冻结的类型化注册表调用已启动实例，保留原始结果及平台错误。
 func (c instanceActionCaller) CallAction(to, name string, version uint32, params any) (json.RawMessage, error) {
 	// 1. 使用真实 Adapter 声明冻结动作分发，编码公开入口提供的参数。
-	binding := adapter.Bind(New())
+	binding := adapter.Bind(New(component.Metadata{}))
 	if _, err := binding.Freeze(); err != nil {
 		return nil, err
 	}

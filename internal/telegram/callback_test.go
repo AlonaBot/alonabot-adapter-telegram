@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -28,7 +29,7 @@ func TestCallbackDelivery(t *testing.T) {
 		core.mu.Unlock()
 		return true, core.SaveCursor(ctx, raw)
 	}
-	running, err := New().Start(t.Context(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(t.Context(), startRequest(t, server), core)
 	if err != nil {
 		t.Fatal(err)
 	}

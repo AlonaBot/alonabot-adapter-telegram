@@ -1,7 +1,7 @@
 // Package telegram 实现官方 Telegram Adapter 的账号检查、long polling 接收、平台权限、媒体取件、发送与文本编辑。
 //
-// [New] 创建供 sdk.RunAdapter 使用的 Adapter。每个实例独占 HTTP 客户端和接收循环；
-// Core 持久化逐条游标，实例仅在收到应答后推进内存状态（MESSAGE-MODEL §6.1）。
+// [New] 创建 Adapter。每个实例独占 HTTP 客户端和接收循环，
+// 收到运行时的持久化确认后才推进内存游标（MESSAGE-MODEL §6.1）。
 //
 // 包的组成：[telegramAdapter] 管理实例槽与声明，[instance] 负责接收和出站操作；
 // [sendTopology] 共用分组规则，[sendPlan] 保存实际发送参数和片段回执归属，
@@ -20,6 +20,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
@@ -39,21 +40,22 @@ const (
 var allowedUpdates = []string{"message", "edited_message", "channel_post", "edited_channel_post", "callback_query", "my_chat_member", "chat_member", "message_reaction"}
 
 type telegramAdapter struct {
+	metadata  component.Metadata
 	mu        sync.Mutex // 保护 starting/active 实例槽；网络请求期间不持锁。
 	instances map[string]*instance
 	now       func() time.Time
 }
 
-// New 创建独立的 Telegram Adapter；账号身份在实例 Start 时通过 getMe 验证。
-func New() *telegramAdapter {
-	return &telegramAdapter{instances: make(map[string]*instance), now: time.Now}
+// New 创建带有组件元数据的 Telegram Adapter；账号身份在实例 Start 时通过 getMe 验证。
+func New(metadata component.Metadata) *telegramAdapter {
+	return &telegramAdapter{metadata: metadata, instances: make(map[string]*instance), now: time.Now}
 }
 
 // Registry 以实例方法集声明标准格式，绑定动作、事件、权限与只读组合检查。
 // 每次返回独立注册表，固定资源解码错误在建立 Session 前以 panic 报告。
-func (*telegramAdapter) Registry() *adapter.Registry[*instance] {
+func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
 	// 1. 从平台资源取得组合与能力，标准发送资格由实例方法集推导。
-	r := adapter.NewRegistry[*instance](AdapterID).
+	r := adapter.NewRegistry[*instance](AdapterID, a.metadata).
 		WithCapabilities(platformCapabilities()...).
 		WithCombinations(combinationRules()...).
 		WithCheck((*instance).CheckMessage).

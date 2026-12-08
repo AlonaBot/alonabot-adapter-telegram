@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -17,7 +18,7 @@ func TestEditMessageText(t *testing.T) {
 	for _, scenario := range []string{"accepted", "not modified", "buttons"} {
 		t.Run(scenario, func(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
-			running, err := New().Start(context.Background(), startRequest(t, server), newRecordingCore())
+			running, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), newRecordingCore())
 			if err != nil {
 				t.Fatal(err)
 			}

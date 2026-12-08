@@ -40,6 +40,10 @@ alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 
 此版本需要配套的 Core v0.6.0。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/development.zh-CN.md)。
 
+## 独立运行
+
+用 `go run ./cmd/alonabot-adapter-telegram` 从源码运行一个 Telegram 账号。程序从工作目录读取 `bot.json`，打印收到的事件，并提供 HTTP 文本发送接口。见[独立运行配置与发送示例](docs/development.zh-CN.md#独立运行适配器)。
+
 ## 配置
 
 安装后，在 Core 添加 Telegram 账号并填写 Bot Token。WebUI 添加账号时，打开「账号设置」验证 Token，确认机器人名称和用户名，再保存账号。

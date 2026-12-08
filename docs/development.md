@@ -11,7 +11,35 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C (go list -m -f '{{.Dir}}' github.com/Al
 
 Keep the Go bin directory on PATH. For cross-repository development, a local `go.work` may select the corresponding Core checkout; verify releases using the locked SDK.
 
-The existing GORM dependency uses upstream releases pinned in `go.mod`.
+## Run the adapter standalone
+
+Create `bot.json` in the working directory. Replace the two token placeholders with your Telegram bot token and a separate secret for the local HTTP API.
+
+```json
+{
+  "instance": "mybot",
+  "config": {"token": "<Telegram bot token>"},
+  "listen": "127.0.0.1:8090",
+  "token": "<HTTP API token>"
+}
+```
+
+```fish
+go run ./cmd/alonabot-adapter-telegram
+```
+
+From another terminal, send text to a chat the bot can reach. Replace `123456` with the private chat ID, or use the session ID printed with an incoming event.
+
+```fish
+curl --fail-with-body http://127.0.0.1:8090/send \
+    -H 'Authorization: Bearer <HTTP API token>' \
+    -H 'Content-Type: application/json' \
+    -d '{"to":"mybot:private:123456","text":"Hello"}'
+```
+
+`listen` defaults to `127.0.0.1:8090`. The program prints incoming events to stdout and keeps its receive cursor under `data/` in the working directory. Press Ctrl-C to stop. To run a compiled binary, build it with `go build -o bin/alonabot-adapter-telegram ./cmd/alonabot-adapter-telegram` and launch it from the directory containing `bot.json`.
+
+For an application that embeds Core, register `embedded.New().Adapter(telegram.New()).Instance("telegram", "mybot", config).Start(ctx)`, where `config` is a `map[string]any` with the account settings. Cancel `ctx` and call `Wait()` on the returned Core to shut down.
 
 ## Verify a change
 
@@ -31,7 +59,7 @@ end
 alonabot check .
 ```
 
-Edit the embedded declarations and account page directly. Run `alonabot build .` with the CLI built from the matching SDK to generate the SDK runtime resources and build the component.
+Edit the declarations and account page directly. The root package embeds `plugin.yaml`, `adapter_config_schema.json`, `i18n/`, and `assets/` and supplies them through `component.FromFS`. Use the matching CLI for `alonabot build .` or `alonabot pack .`. The CLI injects the authoritative project resources and generates the Core-managed entry point.
 
 For documentation and GitHub metadata, check the changed links, YAML and scripts, plus `git diff --check`. In CI, Repository compares the event base SHA with HEAD; docs-only changes skip Go checks. Record actual commands, platform, failures, and unrun checks in the PR.
 
@@ -41,7 +69,7 @@ For documentation and GitHub metadata, check the changed links, YAML and scripts
 
 `Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `maxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
 
-The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendChain` preserves whole-chain planning and physical receipts, and typed single-segment senders share that implementation. This repository currently declares no outbound message extensions. The public constructor retains `adapter.HTTPRegistrar`, which uses `web.Registrar.HTTP` at each session startup to register the account check route and the `web.PageInstanceConfig` page. The routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
+The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendChain` preserves whole-chain planning and physical receipts, and typed single-segment senders share that implementation. This repository currently declares no outbound message extensions. The adapter registers its account check and `web.PageInstanceConfig` page with `registrar.HTTP(method, path).Handle(handler)`, setting page metadata before `Handle`. The routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
 
 Instances register read-only checking through `Registry.WithCheck`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `SendChain`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts CommonMark to text entities before sending. The original Markdown passed to combination checks and temporary drafts use the same Core renderer. Outbound text and drafts share the Telegram entity mapping.
 
