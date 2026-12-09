@@ -4,7 +4,6 @@
 
 - The adapter can run without Core: `go run ./cmd/alonabot-adapter-telegram` reads `bot.json` from the working directory, starts one account, prints received events to standard output, and can send messages over HTTP. Go programs can also embed it with `embedded.New().Adapter(telegram.New())`. See [Run the adapter standalone](../../docs/development.md#run-the-adapter-standalone) ([#26](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/26)).
 - When built with Core 0.6.0, adapter logs are attributed to the matching call and can be viewed per call in management clients ([#27](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/27), [Core #431](https://github.com/AlonaBot/AlonaBot/pull/431)).
-- `telegram.get_chat` inspects an authorized chat ([#25](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/25)).
 
 ### Changed
 

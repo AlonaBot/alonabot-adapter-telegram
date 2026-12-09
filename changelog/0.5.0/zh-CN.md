@@ -4,7 +4,6 @@
 
 - 可以脱离 Core 直接运行：`go run ./cmd/alonabot-adapter-telegram` 读取工作目录的 `bot.json` 启动一个账号，把收到的事件打印到标准输出，并可通过 HTTP 发送消息；Go 程序也可以用 `embedded.New().Adapter(telegram.New())` 嵌入本适配器。见[独立运行适配器](../../docs/development.zh-CN.md#独立运行适配器) ([#26](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/26))。
 - 用 Core 0.6.0 构建后，适配器的日志自动归到对应的调用，可在管理端按调用查看 ([#27](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/27), [Core #431](https://github.com/AlonaBot/AlonaBot/pull/431))。
-- 可用 `telegram.get_chat` 查询已获准的会话 ([#25](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/25))。
 
 ### 变更
 
