@@ -73,7 +73,7 @@ alonabot check .
 
 实例通过 `Registry.WithCheck` 登记只读检查。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `SendChain` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在正式发送前将通用 Markdown 转为文本实体。SDK 传给组合预检的原始 Markdown 和临时草稿复用 Core 的渲染器，出站文本和草稿共用 Telegram 实体映射。
 
-本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。此版本需要配套的 Core v0.6.0，双语发行说明位于 `changelog/0.4.1/`。
+本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。此版本需要配套的 Core v0.6.0，双语发行说明位于 `changelog/0.5.0/`。
 
 ## 源码导航
 

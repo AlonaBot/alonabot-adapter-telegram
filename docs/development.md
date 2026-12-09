@@ -73,7 +73,7 @@ The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions
 
 Instances register read-only checking through `Registry.WithCheck`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `SendChain`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts CommonMark to text entities before sending. The original Markdown passed to combination checks and temporary drafts use the same Core renderer. Outbound text and drafts share the Telegram entity mapping.
 
-For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp/` and explicitly set an absolute `GOWORK` for every command, selecting this repository and the corresponding Core checkout. Workspace files and local paths stay local; remote validation uses the exact SDK pinned in `go.mod`. This version requires the matching Core v0.6.0. Bilingual release notes are in `changelog/0.4.1/`.
+For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp/` and explicitly set an absolute `GOWORK` for every command, selecting this repository and the corresponding Core checkout. Workspace files and local paths stay local; remote validation uses the exact SDK pinned in `go.mod`. This version requires the matching Core v0.6.0. Bilingual release notes are in `changelog/0.5.0/`.
 
 ## Source map
 
