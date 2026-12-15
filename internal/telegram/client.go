@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 )
 
 const defaultAPIBaseURL = "https://api.telegram.org"
@@ -125,7 +127,7 @@ func (c *botClient) call(ctx context.Context, method string, request any, result
 	return c.request(ctx, http.MethodPost, method, "application/json", bytes.NewReader(body), result)
 }
 
-func (c *botClient) getChat(ctx context.Context, chatID int64, result *telegramChat) error {
+func (c *botClient) getChat(ctx context.Context, chatID int64, result *protocol.Chat) error {
 	return c.request(ctx, http.MethodGet, getChatMethod+"?chat_id="+strconv.FormatInt(chatID, 10), "", nil, result)
 }
 

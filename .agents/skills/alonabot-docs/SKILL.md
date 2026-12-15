@@ -9,10 +9,10 @@ description: 修改 Telegram Adapter 的文档、changelog、AGENTS/CLAUDE 或�
 
 ## 选择唯一所有者
 
-- 功能与配置：[使用指南](../../../docs/usage.zh-CN.md)；项目介绍：README。
-- 工具、命令与检查：[开发指南](../../../docs/development.zh-CN.md)；打包与发布：[发布指南](../../../docs/releasing.zh-CN.md)。
+- 功能与配置：[使用指南](../../../docs/guide/zh-CN/usage.md)；项目介绍：README。
+- 工具、命令与检查：[开发指南](../../../docs/agent/zh-CN/development.md)；打包与发布：[发布指南](../../../docs/agent/zh-CN/releasing.md)。
 - 版本变化：`changelog/<版本>/zh-CN.md` 与 `en-US.md`。
-- 编码规范：[docs/coding-standards.zh-CN.md](../../../docs/coding-standards.zh-CN.md) 同步自 Core。规则只在 Core 修改后同步过来，本仓只维护文末的「本仓差异」。
+- 编码规范：[docs/agent/zh-CN/standards.md](../../../docs/agent/zh-CN/standards.md) 链接 Core 通用规则，本仓只维护适配器边界和差异。
 - 代理入口：根 [AGENTS.md](../../../AGENTS.md) 只放路由与必要红线，`CLAUDE.md` 保留薄引用；重复流程写成 `.agents/skills/alonabot-*/SKILL.md`。
 - SDK、协议和 Core 行为由 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，通用的安装与使用由[文档站](https://github.com/AlonaBot/alonabot.github.io)维护，本仓只链接。
 

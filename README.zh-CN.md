@@ -38,11 +38,11 @@ alonabot install alonabot-adapter-telegram
 alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/development.zh-CN.md)。
+此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/agent/zh-CN/development.md)。
 
 ## 独立运行
 
-用 `go run ./cmd/alonabot-adapter-telegram` 从源码运行一个 Telegram 账号。程序从工作目录读取 `bot.json`，打印收到的事件，并提供 HTTP 文本发送接口。见[独立运行配置与发送示例](docs/development.zh-CN.md#独立运行适配器)。
+用 `go run ./cmd/alonabot-adapter-telegram` 从源码运行一个 Telegram 账号。程序从工作目录读取 `bot.json`，打印收到的事件，并提供 HTTP 文本发送接口。见[独立运行配置与发送示例](docs/agent/zh-CN/development.md#独立运行适配器)。
 
 ## 配置
 
@@ -50,19 +50,11 @@ alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 
 实例配置以 [adapter_config_schema.json](adapter_config_schema.json) 为准：
 
-| 字段 | 说明 | 默认值 |
-| --- | --- | --- |
-| `token` | Bot Token，必填，按 secret 保存 | 无 |
-| `api_base_url` | Bot API 服务根地址 | `https://api.telegram.org` |
-| `proxy_mode` | `none` 直连；`core` 使用 Core 代理环境；`custom` 使用实例代理 | `none` |
-| `proxy` | `proxy_mode=custom` 时填写 HTTP、HTTPS 或 SOCKS5 代理地址，按 secret 保存 | 无 |
-| `file_base_url` | 独立文件服务根地址；留空沿用 `api_base_url` | `""` |
-| `auto_sync_commands` | 由 Core 自动维护按聊天发布的命令菜单 | `true` |
-| `clear_commands_on_disable` | 从自动菜单模式切到手动模式时清理受管菜单 | `true` |
+[账号字段与默认值](docs/reference/zh-CN/configuration.md)
 
 API 请求与文件下载共用实例代理。启动前需清除该机器人的已有 webhook，并确保只有一个接收端使用它的 Token 进行长轮询。
 
-更多媒体用法、菜单作用域与平台 API 示例见[使用与配置指南](docs/usage.zh-CN.md)。
+更多媒体用法、菜单作用域与平台 API 示例见[使用与配置指南](docs/guide/zh-CN/usage.md)。
 
 ## 平台能力
 
@@ -87,8 +79,10 @@ API 请求与文件下载共用实例代理。启动前需清除该机器人的�
 
 ## 开发
 
-- [开发与检查](docs/development.zh-CN.md)：工具链、源码导航与本地验证。
-- [贡献指南](CONTRIBUTING.zh-CN.md) · [打包与发布](docs/releasing.zh-CN.md)。
+- [开发与检查](docs/agent/zh-CN/development.md)：工具链、源码导航与本地验证。
+- [贡献指南](CONTRIBUTING.zh-CN.md) · [打包与发布](docs/agent/zh-CN/releasing.md)。
 - [AlonaBot 文档站](https://alonabot.github.io/) · [Core 仓库](https://github.com/AlonaBot/AlonaBot) · [Core 文档](https://github.com/AlonaBot/AlonaBot/blob/main/docs/index.md)。
 
 License：[MIT](LICENSE)。
+
+[文档索引](docs/README.md)

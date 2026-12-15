@@ -7,6 +7,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 )
 
 type chatTarget struct {
@@ -92,9 +93,9 @@ func (i *instance) resolveChatType(ctx context.Context, chatID int64) (msg.ChatT
 
 func (i *instance) queryChatType(ctx context.Context, chatID int64, lookup *chatTypeLookup) (msg.ChatType, *errcode.Error) {
 	// 1. 区分发起者取消与平台失败，只有实际由 context 结束引起的失败允许接续。
-	var chat telegramChat
+	var chat protocol.Chat
 	err := i.client.getChat(ctx, chatID, &chat)
-	lookup.chatType = chat.chatType()
+	lookup.chatType = chat.ChatType()
 	switch {
 	case err != nil:
 		lookup.err = i.platformSendError(ctx, err)
@@ -120,8 +121,8 @@ func isNegativeChatType(chatType msg.ChatType) bool {
 	return chatType == msg.ChatGroup || chatType == msg.ChatChannel
 }
 
-func (i *instance) rememberChatType(chat telegramChat) {
-	if chatType := chat.chatType(); chat.ID < 0 && isNegativeChatType(chatType) {
+func (i *instance) rememberChatType(chat protocol.Chat) {
+	if chatType := chat.ChatType(); chat.ID < 0 && isNegativeChatType(chatType) {
 		i.chatTypes.Store(chat.ID, chatType)
 	}
 }

@@ -673,9 +673,10 @@ func TestReactionCursorSurvivesRestart(t *testing.T) {
 // TestMalformedUpdateDoesNotBlockFollowingMessage 验证可定位的坏 update 推进游标后继续交付后续消息。
 func TestMalformedUpdateDoesNotBlockFollowingMessage(t *testing.T) {
 	for name, bad := range map[string]string{
-		"entity_range":     `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"private-update-text","entities":[{"type":"bold","offset":0,"length":50}]}}`,
-		"entity_surrogate": `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"😀","entities":[{"type":"bold","offset":1,"length":1}]}}`,
-		"message_shape":    `{"update_id":10,"message":"private-update-text"}`,
+		"entity_range":        `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"private-update-text","entities":[{"type":"bold","offset":0,"length":50}]}}`,
+		"entity_surrogate":    `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"😀","entities":[{"type":"bold","offset":1,"length":1}]}}`,
+		"malformed_secondary": `{"update_id":10,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"not delivered"},"edited_channel_post":"unexpected"}`,
+		"message_shape":       `{"update_id":10,"message":"private-update-text"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
