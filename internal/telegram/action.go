@@ -19,63 +19,51 @@ import (
 const maxChatTitleRunes = 128
 const getChatMethod = "getChat"
 
-// actionBindings 将现有 v1 动作逐一绑定到账号实例，保留平台结果的原始 JSON。
+// actionBindings 将公开定义绑定到 Bot API 方法，不重复声明动作的线上名称。
 func actionBindings() []adapter.ActionBinding[*instance] {
 	return []adapter.ActionBinding[*instance]{
-		bindAction[action.BanChatMemberParams, bool]("telegram.ban_chat_member"),
-		bindAction[action.UnbanChatMemberParams, bool]("telegram.unban_chat_member"),
-		bindAction[action.RestrictChatMemberParams, bool]("telegram.restrict_chat_member"),
-		bindAction[action.PinChatMessageParams, bool]("telegram.pin_chat_message"),
-		bindAction[action.UnpinChatMessageParams, bool]("telegram.unpin_chat_message"),
-		bindAction[action.SetMessageReactionParams, bool]("telegram.set_message_reaction"),
-		bindAction[action.Empty, actionChat]("telegram.get_chat"),
-		bindAction[action.GetChatMemberParams, actionMember]("telegram.get_chat_member"),
-		bindAction[action.Empty, uint64]("telegram.get_chat_member_count"),
-		bindAction[action.Empty, []actionMember]("telegram.get_chat_administrators"),
-		bindAction[action.SetChatTitleParams, bool]("telegram.set_chat_title"),
-		bindAction[action.Empty, bool]("telegram.leave_chat"),
-		bindAction[action.SendChatActionParams, bool]("telegram.send_chat_action"),
-		bindAction[action.SendMessageDraftParams, bool]("telegram.send_message_draft"),
+		bindAction(action.BanChatMemberDef, "banChatMember"),
+		bindAction(action.UnbanChatMemberDef, "unbanChatMember"),
+		bindAction(action.RestrictChatMemberDef, "restrictChatMember"),
+		bindAction(action.PinChatMessageDef, "pinChatMessage"),
+		bindAction(action.UnpinChatMessageDef, "unpinChatMessage"),
+		bindAction(action.SetMessageReactionDef, "setMessageReaction"),
+		bindAction(action.GetChatDef, getChatMethod),
+		bindAction(action.GetChatMemberDef, "getChatMember"),
+		bindAction(action.GetChatMemberCountDef, "getChatMemberCount"),
+		bindAction(action.GetChatAdministratorsDef, "getChatAdministrators"),
+		bindAction(action.SetChatTitleDef, "setChatTitle"),
+		bindAction(action.LeaveChatDef, "leaveChat"),
+		bindAction(action.SendChatActionDef, "sendChatAction"),
+		bindAction(action.SendMessageDraftDef, "sendMessageDraft"),
 	}
 }
 
-// bindAction 以类型化定义接入既有动作执行器，结果原文和平台错误同时交还 SDK。
-func bindAction[P, R any](name string) adapter.ActionBinding[*instance] {
-	definition := platform.Action[P, R](name, 1, platform.ScopeChat)
-	return adapter.HandleAction(definition, func(i *instance, ctx context.Context, to string, params P) (*platform.Result[R], *errcode.Error) {
-		// 1. 将已解码的类型化参数交给既有 Bot API 边界校验。
+// bindAction 将类型化参数转交平台边界，并把 JSON 原文和错误同时返回给 SDK。
+func bindAction[P, R any](definition platform.ChatDefinition[P, R], method string) adapter.ActionBinding[*instance] {
+	return definition.HandleResult(func(i *instance, ctx context.Context, target adapter.ChatTarget, params P) (*platform.Result[R], error) {
 		raw, err := definition.EncodeParams(params)
 		if err != nil {
 			return nil, planError(errcode.InvalidArgument, err.Error())
 		}
-
-		// 2. 平台返回原文时始终保留，包含结果与错误同时存在的响应。
-		result, safe := i.Action(ctx, to, name, 1, raw)
+		result, safe := i.invokePlatformAction(ctx, target.SID, method, raw)
 		if len(result) == 0 {
-			return nil, safe
+			if safe != nil {
+				return nil, safe
+			}
+			return nil, nil
 		}
-		return &platform.Result[R]{Raw: result}, safe
+		wrapped := &platform.Result[R]{Raw: result}
+		if safe != nil {
+			return wrapped, safe
+		}
+		return wrapped, nil
 	})
 }
 
-var actionMethods = map[string]string{
-	"telegram.ban_chat_member": "banChatMember", "telegram.unban_chat_member": "unbanChatMember",
-	"telegram.restrict_chat_member": "restrictChatMember", "telegram.pin_chat_message": "pinChatMessage",
-	"telegram.unpin_chat_message": "unpinChatMessage", "telegram.set_message_reaction": "setMessageReaction",
-	"telegram.get_chat": getChatMethod, "telegram.get_chat_member": "getChatMember",
-	"telegram.get_chat_member_count": "getChatMemberCount", "telegram.get_chat_administrators": "getChatAdministrators",
-	"telegram.set_chat_title": "setChatTitle", "telegram.leave_chat": "leaveChat",
-	"telegram.send_chat_action": "sendChatAction", "telegram.send_message_draft": "sendMessageDraft",
-}
-
-// Action 从已准入 Target 取得聊天和话题，并将十进制字符串 ID 转成平台整数。
-// 返回平台 result JSON 原文，公开带类型入口负责把结果 ID 读为十进制字符串。
-func (i *instance) Action(ctx context.Context, to, name string, version uint32, raw json.RawMessage) (json.RawMessage, *errcode.Error) {
-	// 1. 验证动作版本与目标，把插件参数中的字符串 ID 转为平台整数。
-	method, ok := actionMethods[name]
-	if !ok || version != 1 {
-		return nil, planError(errcode.Unsupported, "unsupported telegram action or version")
-	}
+// invokePlatformAction 将类型化定义的参数转换为 Bot API 格式，保留原始响应。
+func (i *instance) invokePlatformAction(ctx context.Context, to, method string, raw json.RawMessage) (json.RawMessage, *errcode.Error) {
+	// 1. 核对会话目标，把应用侧的十进制字符串 ID 转为 Telegram 整数。
 	target, safe := parseChatTarget(to)
 	if safe != nil {
 		return nil, safe
@@ -213,19 +201,4 @@ func (i *instance) Action(ctx context.Context, to, name string, version uint32, 
 		i.administratorsMu.Unlock()
 	}
 	return result, nil
-}
-
-// 结果 Schema 遵循 Bot API 的原始数字 ID，并允许平台后续扩展字段。
-type actionChat struct {
-	ID   int64  `json:"id"`
-	Type string `json:"type"`
-}
-type actionUser struct {
-	ID        int64  `json:"id"`
-	IsBot     bool   `json:"is_bot"`
-	FirstName string `json:"first_name"`
-}
-type actionMember struct {
-	Status string     `json:"status"`
-	User   actionUser `json:"user"`
 }

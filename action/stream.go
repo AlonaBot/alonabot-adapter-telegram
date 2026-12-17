@@ -22,7 +22,7 @@ const typingRefreshInterval = 4 * time.Second // 与使用指南约定的输入�
 // Typing 立即发送 typing 并每 4 秒刷新，ctx 结束或平台错误时退出并返回原因。
 func Typing(ctx context.Context, to string) error {
 	// 1. 创建动作客户端与刷新计时器，函数退出时释放计时器。
-	client := platform.NewClient(ctx)
+	client := Telegram.Client(platform.NewClient(ctx)).To(to)
 	ticker := time.NewTicker(typingRefreshInterval)
 	defer ticker.Stop()
 
@@ -31,7 +31,7 @@ func Typing(ctx context.Context, to string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := SendChatAction(client, to, SendChatActionParams{Action: "typing"}); err != nil {
+		if _, err := SendChatAction(client, SendChatActionParams{Action: "typing"}); err != nil {
 			return err
 		}
 		// 等待下一次刷新，同时让取消立即结束输入状态循环。
@@ -47,7 +47,7 @@ func Typing(ctx context.Context, to string) error {
 // opts 仅用于最终发送；未收到输入或 ctx 取消时保留原因，已经发布的草稿由 Telegram 到期清理。
 func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUpdate, opts ...sendapi.Options) (*msg.SendResult, error) {
 	// 1. 创建动作客户端并记录最后一次成功发布的草稿，供输入关闭后正式发送。
-	client := platform.NewClient(ctx)
+	client := Telegram.Client(platform.NewClient(ctx)).To(to)
 	var last msg.Content
 
 	// 2. 按输入顺序发布草稿；输入关闭后发送最后内容，取消或平台失败时返回原因。
@@ -66,7 +66,7 @@ func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUp
 				}
 				return sendapi.Send(ctx, to, last, opts...)
 			}
-			if err := publishDraft(client, to, draftID, update); err != nil {
+			if err := publishDraft(client, draftID, update); err != nil {
 				return nil, err
 			}
 			if update.Markdown {
@@ -79,19 +79,14 @@ func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUp
 }
 
 // publishDraft 渲染草稿预览，当前帧无法渲染 Markdown 时显示原文。
-func publishDraft(client platform.Caller, to, draftID string, update DraftUpdate) error {
+func publishDraft(client platform.Caller, draftID string, update DraftUpdate) error {
 	text, entities := draftPreview(update)
-	params := map[string]any{"draft_id": draftID, "text": text}
-	if len(entities) > 0 {
-		params["entities"] = entities
-	}
-
-	_, err := call[bool](client, to, sendMessageDraftAction, params)
+	_, err := SendMessageDraft(client, SendMessageDraftParams{DraftID: draftID, Text: text, Entities: entities})
 	return err
 }
 
 // draftPreview 只在整帧可转换时采用渲染结果，正式发送仍校验原始 Markdown。
-func draftPreview(update DraftUpdate) (string, []map[string]any) {
+func draftPreview(update DraftUpdate) (string, []TextEntity) {
 	if !update.Markdown {
 		return update.Text, nil
 	}
@@ -100,13 +95,20 @@ func draftPreview(update DraftUpdate) (string, []map[string]any) {
 		return update.Text, nil
 	}
 
-	var entities []map[string]any
+	entities := make([]TextEntity, 0, len(text.Entities))
 	for _, entity := range text.Entities {
 		rendered, safe := telegramtext.Entity(text.Text, entity, 0)
 		if safe != nil {
 			return update.Text, nil
 		}
-		entities = append(entities, rendered)
+		value := TextEntity{
+			Type: rendered["type"].(string), Offset: entity.OffsetUTF16,
+			Length: entity.LengthUTF16, URL: entity.URL, Language: entity.Language,
+		}
+		if entity.Type == msg.EntityTextMention {
+			value.User = &MentionedUser{ID: entity.ExternalUserID}
+		}
+		entities = append(entities, value)
 	}
 	return text.Text, entities
 }

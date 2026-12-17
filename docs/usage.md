@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-This version requires the matching Core v0.6.0. After installation, add a Telegram account in Core. [adapter_config_schema.json](../adapter_config_schema.json) defines instance settings.
+This version requires the matching Core with component protocol 3.0. After installation, add a Telegram account in Core. [adapter_config_schema.json](../adapter_config_schema.json) defines instance settings.
 
 ## Instance configuration
 
@@ -59,10 +59,12 @@ The public `action` package exposes 14 version-1, chat-scope actions:
 For example, pin the current message in a handler:
 
 ```go
-_, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
+_, err := action.PinChatMessageRef(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-The caller implements `sdk/action.Caller`: specialized SDK contexts that provide `CallAction`, `*sdk.AdapterClient`, or a background `sdk/action.NewClient(ctx)`. Targets use `instance:type:chat_id[#topic]`, for example `mybot:private:777` or `mybot:group:-100123#45`. Use canonical decimal Telegram chat IDs. Positive IDs use `private`, groups and supergroups use `group`, and channels use `channel`. Sends, edits, deletions, and chat-scoped actions return `INVALID_ARGUMENT` if the requested type differs from the platform type. If you only have a negative ID, use `telegram.get_chat` to check the type of an authorized chat. If a call used `send.Via("mybot")`, put the instance in the sid and remove the option. Message operations take a `sid/message_id` handle, for example `mybot:group:-100123#45/42`. Telegram IDs in parameters remain decimal strings. `action.Call` returns the complete Bot API `result` JSON and error; typed results decode IDs as strings. Successful member management invalidates the administrator cache.
+Typed actions use the caller's chat by default. To select another authorized chat, pass `action.Telegram.Client(c).To(sid)`. A SID uses `instance:type:chat_id[#topic]`, for example `mybot:private:777` or `mybot:group:-100123#45`. Core still checks account and chat access; an incorrect chat type returns `INVALID_ARGUMENT`. Use `GetChat` to verify the type of a known negative chat ID.
+
+`PinChatMessageRef`, `UnpinChatMessageRef`, and `SetMessageReactionRef` use the SID and message ID from the handle itself, for example `mybot:group:-100123#45/42`. Call `UnpinChatMessage(c, action.UnpinChatMessageParams{})` to unpin the latest message. Parameter IDs use decimal strings, while query results keep Telegram's native `int64` IDs. For full raw results and any error, use `action.GetChatDef.CallRaw(c, action.Empty{})`. Successful member management invalidates the administrator cache.
 
 `action.Typing(ctx, to)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates)` updates a private-chat draft, using a nonzero decimal string for `draftID`. Use `action.DraftUpdate{Text: "**Writing**", Markdown: true}` for CommonMark. Omit `Markdown` for plain text. Each update selects its own format. If a Markdown update cannot be parsed or converted to Telegram entities yet, the draft displays its original text. For example, it displays `[Docs]()` until the link has a destination. Closing the input passes the last update to `send.Send`, which validates its format and runs outbound hooks. Pass `send.Options` to configure the final send. Use `message.Markdown("**Body**")` for other outbound Markdown. Direct calls to `SendMessageDraft` accept `Markdown` or `HTML` for `parse_mode`. Leave it empty for plain text or explicit entities. The action also accepts `can_stop` and `keep_on_stop`.
 
@@ -76,7 +78,7 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 })
 ```
 
-Member service messages only advance the polling cursor; member events come from `chat_member`/`my_chat_member`. Group migration emits an event only in the new supergroup. Other official service fields are enumerated and filtered in `internal/telegram/service.go`. Ordinary messages such as locations and polls retain an empty Chain and their raw payload.
+One polling update produces a single ordered event batch; an update with no events advances only the cursor. Member service messages only advance the polling cursor; member events come from `chat_member`/`my_chat_member`. Group migration emits an event only in the new supergroup. Other official service fields are enumerated and filtered in `internal/telegram/service.go`. Ordinary messages such as locations and polls retain an empty Chain and their raw payload.
 
 ## Command menus
 

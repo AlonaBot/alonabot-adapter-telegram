@@ -20,7 +20,7 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "rich-instance", ConfigJSON: config}, newRecordingCore())
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), adapter.StartRequest{InstanceID: "rich-instance", ConfigJSON: config}, newRecordingCore()))
 	if err != nil {
 		t.Fatal(err)
 	}

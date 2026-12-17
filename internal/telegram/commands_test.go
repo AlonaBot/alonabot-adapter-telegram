@@ -111,7 +111,7 @@ func TestManualCommandConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.ConfigJSON = raw
-	running, err := New(component.Metadata{}).Start(t.Context(), request, newRecordingCore())
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), request, newRecordingCore()))
 	if err != nil {
 		t.Fatal(err)
 	}

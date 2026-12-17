@@ -38,7 +38,7 @@ alonabot install alonabot-adapter-telegram
 alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-此版本需要配套的 Core v0.6.0。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/development.zh-CN.md)。
+此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/development.zh-CN.md)。
 
 ## 独立运行
 
