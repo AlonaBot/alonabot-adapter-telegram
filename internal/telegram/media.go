@@ -7,73 +7,13 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 // Bot API 公共服务的 getFile 下载上限，见 CONTRACTS §1.4。
 const maxDownloadSize = 20 * 1024 * 1024
-
-type telegramFile struct {
-	ID       string  `json:"file_id"`
-	Size     *uint64 `json:"file_size"` // 字节；nil 表示平台未给出。
-	MIME     *string `json:"mime_type"`
-	Filename *string `json:"file_name"`
-	Width    uint64  `json:"width"`
-	Height   uint64  `json:"height"`
-	Duration uint64  `json:"duration"` // 秒。
-}
-
-type telegramSticker struct {
-	telegramFile
-	IsAnimated bool `json:"is_animated"`
-	IsVideo    bool `json:"is_video"`
-}
-
-func (m *telegramMessage) mediaSegment() msg.Segment {
-	var file *telegramFile
-	switch {
-	case len(m.Photo) > 0:
-		file = &m.Photo[0]
-		for n := range m.Photo {
-			candidate := &m.Photo[n]
-			if candidate.Width*candidate.Height > file.Width*file.Height {
-				file = candidate
-			}
-		}
-	case m.Video != nil:
-		file = m.Video
-	case m.Animation != nil:
-		file = m.Animation
-	case m.VideoNote != nil:
-		file = m.VideoNote
-	case m.Sticker != nil && !m.Sticker.IsAnimated && !m.Sticker.IsVideo:
-		file = &m.Sticker.telegramFile
-	case m.Document != nil:
-		file = m.Document
-	case m.Audio != nil:
-		file = m.Audio
-	case m.Voice != nil:
-		file = m.Voice
-	default:
-		return nil
-	}
-	incoming := &msg.IncomingMedia{Token: file.ID, Size: deref(file.Size), MIME: deref(file.MIME)}
-	source := incoming.Source()
-	switch {
-	case len(m.Photo) > 0 || m.Sticker != nil:
-		return msg.ImageSegment{Source: source, Caption: deref(m.Caption)}
-	case m.Video != nil || m.Animation != nil || m.VideoNote != nil:
-		return msg.VideoSegment{Source: source, Caption: deref(m.Caption), Duration: time.Duration(file.Duration) * time.Second}
-	case m.Voice != nil:
-		return msg.VoiceSegment{Source: source, Caption: deref(m.Caption), Duration: time.Duration(file.Duration) * time.Second}
-	default:
-		return msg.FileSegment{Source: source, Filename: deref(file.Filename), MIME: deref(file.MIME), Caption: deref(m.Caption)}
-	}
-}
 
 type platformFileLocation struct {
 	Path string  `json:"file_path"`

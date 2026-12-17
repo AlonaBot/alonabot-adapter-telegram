@@ -7,13 +7,15 @@ import (
 	"strconv"
 
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/inbound"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 )
 
 type telegramCallbackQuery struct {
-	ID      string           `json:"id"`
-	From    *telegramUser    `json:"from"`
-	Message *telegramMessage `json:"message"`
-	Data    string           `json:"data"`
+	ID      string            `json:"id"`
+	From    *protocol.User    `json:"from"`
+	Message *protocol.Message `json:"message"`
+	Data    string            `json:"data"`
 }
 
 // callback 先确认平台回调，再构造交给 Core 验证的点击事件。
@@ -33,14 +35,15 @@ func (i *instance) callback(ctx context.Context, queryJSON json.RawMessage, upda
 		return nil, nil
 	}
 	i.rememberChatType(query.Message.Chat)
-	event := i.baseEvent(query.Message.Chat, 0, query.From)
+	n := i.normalizer()
+	event := n.BaseEvent(query.Message.Chat, 0, query.From)
 	event.OccurredAt = i.now()
-	event.Session = i.messageSession(query.Message)
+	event.Session = n.MessageSession(query.Message)
 	event.Type = "button.clicked"
 	event.Payload = &msg.ButtonClickedPayload{
 		Value: query.Data, CallbackID: query.ID,
 		OriginPlatformMessageID: strconv.FormatInt(query.Message.ID, 10),
 	}
-	i.source(event, updateID, raw)
+	inbound.Source(event, updateID, raw)
 	return []*msg.Event{event}, nil
 }

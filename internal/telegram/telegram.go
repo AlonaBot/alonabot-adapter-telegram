@@ -25,11 +25,12 @@ import (
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
 	"github.com/AlonaBot/alonabot-adapter-telegram/event"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 	"github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
 // AdapterID 标识 Telegram 平台。
-const AdapterID = "telegram"
+const AdapterID = protocol.AdapterID
 const (
 	pollTimeoutSeconds    = 30
 	receiveRoundDuration  = 7 * 24 * time.Hour
@@ -37,7 +38,7 @@ const (
 	maxReceiveBackoff     = 30 * time.Second
 )
 
-var allowedUpdates = []string{"message", "edited_message", "channel_post", "edited_channel_post", "callback_query", "my_chat_member", "chat_member", "message_reaction"}
+var allowedUpdates = []string{protocol.UpdateMessage, protocol.UpdateEditedMessage, protocol.UpdateChannelPost, protocol.UpdateEditedChannelPost, protocol.UpdateCallbackQuery, protocol.UpdateMyChatMember, protocol.UpdateChatMember, protocol.UpdateMessageReaction}
 
 type telegramAdapter struct {
 	metadata  component.Metadata
@@ -349,7 +350,7 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 	if len(update.CallbackQuery) > 0 {
 		events, err = i.callback(ctx, update.CallbackQuery, *update.ID, raw)
 	} else {
-		events, err = i.normalize(raw)
+		events, err = i.normalizer().Normalize(raw)
 	}
 	if err == nil {
 		err = i.addPlatformPermissions(ctx, raw, events)

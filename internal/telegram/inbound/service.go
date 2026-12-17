@@ -1,4 +1,4 @@
-package telegram
+package inbound
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/event"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 )
 
 // Bot API Message 的服务字段；位置、投票、giveaway 等普通内容保留空 Chain 与原始载荷。
@@ -20,15 +21,18 @@ const serviceFields = `new_chat_members left_chat_member chat_owner_left chat_ow
  suggested_post_approved suggested_post_approval_failed suggested_post_declined suggested_post_paid suggested_post_refunded ton_wallet_transfer
  video_chat_scheduled video_chat_started video_chat_ended video_chat_participants_invited web_app_data`
 
+// serviceFieldNames 按协议字段顺序缓存已知的服务字段，避免每条消息拆词。
+var serviceFieldNames = strings.Fields(serviceFields)
+
 // serviceEvent 识别平台服务消息并生成已声明的扩展事件；未映射的服务消息只返回已识别标记。
-func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) (*msg.Event, bool, error) {
+func (n Normalizer) serviceEvent(received *protocol.Message, raw json.RawMessage) (*msg.Event, bool, error) {
 	// 1. 先识别服务字段，避免把服务消息的附带内容交付成普通消息。
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return nil, false, err
 	}
 	name := ""
-	for _, field := range strings.Fields(serviceFields) {
+	for _, field := range serviceFieldNames {
 		if value, ok := fields[field]; ok && string(value) != "null" {
 			name = field
 			break
@@ -39,8 +43,8 @@ func (i *instance) serviceEvent(received *telegramMessage, raw json.RawMessage) 
 	}
 
 	// 2. 绑定原消息的 Actor、会话与话题，按类型化声明生成事件。
-	base := i.baseEvent(received.Chat, received.Date, received.From)
-	base.Session = i.messageSession(received)
+	base := n.BaseEvent(received.Chat, received.Date, received.From)
+	base.Session = n.MessageSession(received)
 	if received.SenderChat != nil {
 		base.Actor = nil
 	}

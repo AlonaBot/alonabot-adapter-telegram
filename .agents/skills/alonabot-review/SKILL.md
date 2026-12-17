@@ -9,13 +9,13 @@ description: 审查 Telegram Adapter 的工作区、commit 范围或 PR 时使�
 
 ## 固定对象
 
-检查 `git status -sb`、范围 diff 与 stat，记录 base 和 head 的完整 SHA。PR 没有工作区 diff 不表示分支没有改动。读取原始需求或 Issue 与[编码规范](../../../docs/coding-standards.zh-CN.md)。未获修复授权时不改源文件。
+检查 `git status -sb`、范围 diff 与 stat，记录 base 和 head 的完整 SHA。PR 没有工作区 diff 不表示分支没有改动。读取原始需求或 Issue 与[编码规范](../../../docs/agent/zh-CN/standards.md)。未获修复授权时不改源文件。
 
 ## 分开审查两条轴
 
 **Spec**：追踪输入到输出、副作用与失败路径；检查是否经 SDK 与 Core 通信、身份与权限是否来自可信字段、取消与停止是否传到底、资源是否释放。以需求和现行行为判断缺陷，不把需求没有承诺的能力当作遗漏。
 
-**Standards**：以 Google Go Style Guide（可用时加载 `go-google-style-*` 技能）和[编码规范](../../../docs/coding-standards.zh-CN.md)为准，检查语义所有者、接口是否减少调用者负担、类型与常量是否就近、错误链和资源生命周期。按[注释技能](../alonabot-code-commenting/SKILL.md)核查包文档、命名术语、文档注释与 step 注释，检查防御性的多余检查、首次发布前的兼容层，以及提交的测试是否只有集成测试。判断性建议不能冒充硬规则。
+**Standards**：以 Google Go Style Guide（可用时加载 `go-google-style-*` 技能）和[编码规范](../../../docs/agent/zh-CN/standards.md)为准，检查语义所有者、接口是否减少调用者负担、类型与常量是否就近、错误链和资源生命周期。按[注释技能](../alonabot-code-commenting/SKILL.md)核查包文档、命名术语、文档注释与 step 注释，检查防御性的多余检查、首次发布前的兼容层，以及提交的测试是否只有集成测试。判断性建议不能冒充硬规则。
 
 核对生成源、资源、使用文档与 changelog 是否同步。已有检查可覆盖的内容不重复索要测试；外部平台验证缺失要明确写出，不能用模拟端顶替。
 

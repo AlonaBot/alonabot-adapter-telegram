@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.md)
 
-遵循本仓[编码规范](docs/coding-standards.zh-CN.md)（同步自 Core）与 Core [贡献流程](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.zh-CN.md)。本组件变更提交到本仓；较大改动先在 Issue 确认方向，新增依赖先取得维护者明确批准。
+遵循本仓[编码规范](docs/agent/zh-CN/standards.md)（基于 Core 约定）与 Core [贡献流程](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.zh-CN.md)。本组件变更提交到本仓；较大改动先在 Issue 确认方向，新增依赖先取得维护者明确批准。
 
 代码注释、内部维护说明与 commit message 使用简体中文；日志、错误、标识符和 CLI 输出使用英文。公开使用与开发指南提供中英版本。
 
@@ -26,8 +26,8 @@
 
 SDK 版本固定在 `go.mod`，由 Dependabot 每天检查并开 `build(deps): 升级 AlonaBot SDK` PR 升级。
 
-具体工具链、生成器、前端和组件命令见[开发指南](docs/development.zh-CN.md)。CI 始终检查实际提交范围空白，再按路径选择 Go、前端与组件检查。
+具体工具链、生成器、前端和组件命令见[开发指南](docs/agent/zh-CN/development.md)。CI 始终检查实际提交范围空白，再按路径选择 Go、前端与组件检查。
 
-涉及跨组件行为时，与 Core 维护者协调组件锁文件与整合验证。[打包与发布](docs/releasing.zh-CN.md)说明维护者流程。
+涉及跨组件行为时，与 Core 维护者协调组件锁文件与整合验证。[打包与发布](docs/agent/zh-CN/releasing.md)说明维护者流程。
 
 贡献采用 [MIT License](LICENSE)。

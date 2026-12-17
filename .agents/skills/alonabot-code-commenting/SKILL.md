@@ -5,7 +5,7 @@ description: 新增或修改 AlonaBot 的 Go 代码与注释时使用；按编�
 
 # 编写 AlonaBot 注释
 
-本技能把 [编码规范](../../../docs/coding-standards.zh-CN.md)「包文档」「注释」两节用到实际代码上。通用原则来自 `code-commenting` 技能：只写名字和结构表达不出来的东西。两者冲突时以编码规范为准。
+本技能把 [编码规范](../../../docs/agent/zh-CN/standards.md)「包文档」「注释」两节用到实际代码上。通用原则来自 `code-commenting` 技能：只写名字和结构表达不出来的东西。两者冲突时以编码规范为准。
 
 ## 先读懂再写
 

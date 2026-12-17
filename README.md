@@ -38,11 +38,11 @@ You can also install directly from the official repository:
 alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-This version requires the matching Core with component protocol 3.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/development.md).
+This version requires the matching Core with component protocol 3.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/agent/en/development.md).
 
 ## Standalone use
 
-Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegram`. The program reads `bot.json` from the working directory, prints incoming events, and accepts text sends over HTTP. See [standalone setup and a send example](docs/development.md#run-the-adapter-standalone).
+Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegram`. The program reads `bot.json` from the working directory, prints incoming events, and accepts text sends over HTTP. See [standalone setup and a send example](docs/agent/en/development.md#run-the-adapter-standalone).
 
 ## Configuration
 
@@ -50,19 +50,11 @@ After installation, add a Telegram account in Core and enter its Bot Token. When
 
 Instance settings are defined in [adapter_config_schema.json](adapter_config_schema.json):
 
-| Field | Description | Default |
-| --- | --- | --- |
-| `token` | Bot token; required and stored as a secret | None |
-| `api_base_url` | Bot API service root | `https://api.telegram.org` |
-| `proxy_mode` | `none`: direct access; `core`: Core proxy environment; `custom`: instance proxy | `none` |
-| `proxy` | HTTP, HTTPS, or SOCKS5 proxy URL when `proxy_mode=custom`; stored as a secret | None |
-| `file_base_url` | Separate file service root; uses `api_base_url` when empty | `""` |
-| `auto_sync_commands` | Let Core maintain per-chat command menus automatically | `true` |
-| `clear_commands_on_disable` | Clear managed menus when switching from automatic to manual mode | `true` |
+[Account fields and defaults](docs/reference/en/configuration.md)
 
 API requests and file downloads share the instance proxy. Before starting, clear any existing webhook for the bot and ensure only one receiver uses its token for long polling.
 
-See [usage and configuration](docs/usage.md) for media details, menu scopes, and platform API examples.
+See [usage and configuration](docs/guide/en/usage.md) for media details, menu scopes, and platform API examples.
 
 ## Platform capabilities
 
@@ -87,8 +79,10 @@ See the [capability declarations](internal/telegram/declarations/capabilities.js
 
 ## Development
 
-- [Development and checks](docs/development.md): toolchain, source navigation, and local verification.
-- [Contribution guide](CONTRIBUTING.md) · [Packaging and releases](docs/releasing.md).
+- [Development and checks](docs/agent/en/development.md): toolchain, source navigation, and local verification.
+- [Contribution guide](CONTRIBUTING.md) · [Packaging and releases](docs/agent/en/releasing.md).
 - [AlonaBot documentation](https://alonabot.github.io/) · [Core repository](https://github.com/AlonaBot/AlonaBot) · [Core documentation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/index.md).
 
 License: [MIT](LICENSE).
+
+[Documentation index](docs/README.md)

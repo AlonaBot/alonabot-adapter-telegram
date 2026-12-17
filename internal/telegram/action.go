@@ -12,6 +12,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
+	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegram/protocol"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
 )
 
@@ -191,7 +192,7 @@ func (i *instance) invokePlatformAction(ctx context.Context, to, method string, 
 	}
 	switch method {
 	case getChatMethod:
-		var chat telegramChat
+		var chat protocol.Chat
 		if err := json.Unmarshal(result, &chat); err == nil && chat.ID == target.id {
 			i.rememberChatType(chat)
 		}
