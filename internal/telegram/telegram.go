@@ -78,7 +78,7 @@ func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
 
 // Start 验证账号和 webhook 后启动该实例唯一的接收循环。
 // 占用 a.instances 的对应槽位，失败时释放该槽位，保留其他实例；成功后由接收循环退出时移除。
-func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartRequest, core adapter.Core) (*instance, error) {
+func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 	// 1. 在配置边界验证参数，错误只返回字段名。
 	var config struct {
 		Token                  string `json:"token"`
@@ -89,7 +89,7 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 		AutoSyncCommands       *bool  `json:"auto_sync_commands"`
 		ClearCommandsOnDisable *bool  `json:"clear_commands_on_disable"`
 	}
-	if err := json.Unmarshal(request.ConfigJSON, &config); err != nil || config.Token == "" {
+	if err := json.Unmarshal(ctx.ConfigJSON, &config); err != nil || config.Token == "" {
 		return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram configuration"}
 	}
 	if config.APIBaseURL == "" {
@@ -110,14 +110,14 @@ func (a *telegramAdapter) Start(ctx context.Context, request adapter.StartReques
 	}
 
 	saved := cursor{RoundStartUnixMS: a.now().UnixMilli()}
-	if len(request.Cursor) > 0 {
-		if err := json.Unmarshal(request.Cursor, &saved); err != nil {
+	if len(ctx.Cursor) > 0 {
+		if err := json.Unmarshal(ctx.Cursor, &saved); err != nil {
 			client.http.CloseIdleConnections()
 			return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram cursor"}
 		}
 	}
 
-	i := &instance{client: client, core: core, id: request.InstanceID, now: a.now, done: make(chan struct{}), administrators: make(map[int64]administratorCache)}
+	i := &instance{client: client, core: ctx.Core, id: ctx.InstanceID, now: a.now, done: make(chan struct{}), administrators: make(map[int64]administratorCache)}
 	i.commandConfig = adapter.CommandMenuConfig{AutoSyncCommands: true, ClearCommandsOnDisable: true}
 	if config.AutoSyncCommands != nil {
 		i.commandConfig.AutoSyncCommands = *config.AutoSyncCommands
@@ -367,36 +367,25 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 		return next, nil
 	}
 
-	// 3. 一个 update 的全部事件完成前，Core 仍保存旧游标以便重拉。
+	// 3. 一次提交整个 update，Core 验证并提交游标后才按序尝试入队。
 	next.LastAcceptedUnixMS = i.now().UnixMilli()
-	for n, event := range events {
-		if err := ctx.Err(); err != nil {
-			return saved, err
-		}
-		deliveryCursor := saved
-		if n == len(events)-1 {
-			deliveryCursor = next
-		}
-		if err := i.save(ctx, event, deliveryCursor); err != nil {
-			return saved, err
-		}
+	if err := i.save(ctx, events, next); err != nil {
+		return saved, err
 	}
 	return next, nil
 }
 
-// save 编码游标；event 非 nil 时与事件一起交付，否则只保存游标，完整返回 Core 错误。
-func (i *instance) save(ctx context.Context, event *msg.Event, next cursor) error {
-	// 1. 编码下一游标，编码失败时保留原因并停止交付。
+// save 与整批事件一起提交游标；没有事件时单独保存游标。
+func (i *instance) save(ctx context.Context, events []*msg.Event, next cursor) error {
 	encoded, err := json.Marshal(next)
 	if err != nil {
 		return err
 	}
-
-	// 2. 有事件时连同游标交付；空事件只保存游标，结果沿用 Core 的确认。
-	if event == nil {
+	if len(events) == 0 {
 		return i.core.SaveCursor(ctx, encoded)
 	}
-	_, err = i.core.Deliver(ctx, event, encoded)
+	// false 表示提交后的队列拒绝，不重放已经推进游标的 update。
+	_, err = i.core.EmitBatch(ctx, events, adapter.Cursor(encoded))
 	return err
 }
 

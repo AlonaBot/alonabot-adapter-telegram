@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/component"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -19,17 +20,17 @@ func TestCallbackDelivery(t *testing.T) {
 		json.RawMessage(`{"update_id":11,"callback_query":{"id":"inline-2","from":{"id":8},"data":"inline-token","inline_message_id":"inline"}}`),
 	)
 	core := newRecordingCore()
-	core.deliver = func(ctx context.Context, event *msg.Event, raw []byte) (bool, error) {
+	core.deliver = func(ctx context.Context, events []*msg.Event, raw []byte) ([]bool, error) {
 		requests := server.Requests()
 		if len(requests) != 1 || requests[0].Method != "answerCallbackQuery" || requests[0].Params["callback_query_id"] != "callback-1" {
 			t.Errorf("callback delivered before answer: %v", requests)
 		}
 		core.mu.Lock()
-		core.events = append(core.events, event)
+		core.events = append(core.events, events...)
 		core.mu.Unlock()
-		return true, core.SaveCursor(ctx, raw)
+		return []bool{true}, core.SaveCursor(ctx, raw)
 	}
-	running, err := New(component.Metadata{}).Start(t.Context(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}

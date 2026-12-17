@@ -38,18 +38,28 @@ type recordingCore struct {
 	failures chan *errcode.Error // 接收 goroutine 写入，测试读取。
 	saved    chan struct{}       // 游标保存后通知测试，和 failures 一样在 fixture 生命周期内保持打开。
 	onSave   func(cursor)
-	deliver  func(context.Context, *msg.Event, []byte) (bool, error)
+	deliver  func(context.Context, []*msg.Event, []byte) ([]bool, error)
 }
 
-// Deliver 先运行自定义交付逻辑，否则记录事件并保存游标。
-func (c *recordingCore) Deliver(ctx context.Context, event *msg.Event, raw []byte) (bool, error) {
+// Emit 通过相同的批量路径记录单条事件。
+func (c *recordingCore) Emit(ctx context.Context, event *msg.Event, options ...adapter.EmitOption) (bool, error) {
+	admissions, err := c.EmitBatch(ctx, []*msg.Event{event}, options...)
+	if err != nil {
+		return false, err
+	}
+	return admissions[0], nil
+}
+
+// EmitBatch 记录整个更新，然后提交游标；默认用未入队回执演示不重放。
+func (c *recordingCore) EmitBatch(ctx context.Context, events []*msg.Event, options ...adapter.EmitOption) ([]bool, error) {
+	raw := options[0].Cursor()
 	if c.deliver != nil {
-		return c.deliver(ctx, event, raw)
+		return c.deliver(ctx, events, raw)
 	}
 	c.mu.Lock()
-	c.events = append(c.events, event)
+	c.events = append(c.events, events...)
 	c.mu.Unlock()
-	return false, c.SaveCursor(ctx, raw)
+	return make([]bool, len(events)), c.SaveCursor(ctx, raw)
 }
 
 // SaveCursor 记录持久化内容后通知等待中的测试。
@@ -153,7 +163,7 @@ func TestReceiveLifecycle(t *testing.T) {
 	core := newRecordingCore()
 	a := New(component.Metadata{})
 	request := accountStartRequest(t, server)
-	instance, err := a.Start(context.Background(), request, core)
+	instance, err := a.Start(adapter.NewContext(context.Background(), request, core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +186,7 @@ func TestReceiveLifecycle(t *testing.T) {
 		t.Fatal("invalid event identity or date")
 	}
 	server.SetWebhook("https://example.test/hook")
-	_, err = a.Start(context.Background(), request, newRecordingCore())
+	_, err = a.Start(adapter.NewContext(context.Background(), request, newRecordingCore()))
 	var public *sdk.Error
 	if !errors.As(err, &public) || public.Code != errcode.FailedPrecondition {
 		t.Fatalf("webhook error: %v", err)
@@ -190,7 +200,7 @@ func TestFatalAndRetry(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
 			server.FailNext(status, 2)
 			core := newRecordingCore()
-			instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+			instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -251,7 +261,7 @@ func TestRoundRebuild(t *testing.T) {
 	}
 	request := startRequest(t, server)
 	request.Cursor = []byte(`{"offset":100,"round_start_unix_ms":1767225600000,"last_accepted_unix_ms":0}`)
-	instance, err := a.Start(context.Background(), request, core)
+	instance, err := a.Start(adapter.NewContext(context.Background(), request, core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +307,7 @@ func TestMessageMetadata(t *testing.T) {
 		server.Push(json.RawMessage(fmt.Sprintf(`{"update_id":%d,"message":{"message_id":%d,"date":123,"from":{"id":7,"username":"reader","language_code":"en-us"},%s}}`, n+1, n+11, c.body)))
 	}
 	core := newRecordingCore()
-	instance, err := New(component.Metadata{}).Start(context.Background(), accountStartRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), accountStartRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +352,7 @@ func TestSubscriptionAndRestart(t *testing.T) {
 	core := newRecordingCore()
 	a := New(component.Metadata{})
 	request := startRequest(t, server)
-	instance, err := a.Start(context.Background(), request, core)
+	instance, err := a.Start(adapter.NewContext(context.Background(), request, core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +363,7 @@ func TestSubscriptionAndRestart(t *testing.T) {
 	}
 	previous := len(server.Offsets())
 	request.Cursor = []byte(fmt.Sprintf(`{"offset":11,"round_start_unix_ms":%d}`, time.Now().UnixMilli()))
-	instance, err = a.Start(context.Background(), request, newRecordingCore())
+	instance, err = a.Start(adapter.NewContext(context.Background(), request, newRecordingCore()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +419,7 @@ func TestInstanceProxy(t *testing.T) {
 	}
 	server.Push(json.RawMessage(`{"update_id":1,"callback_query":{}}`))
 	core := newRecordingCore()
-	instance, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "proxy", ConfigJSON: config}, core)
+	instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), adapter.StartRequest{InstanceID: "proxy", ConfigJSON: config}, core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +469,7 @@ func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inst, err := New(component.Metadata{}).Start(t.Context(), adapter.StartRequest{InstanceID: "direct", ConfigJSON: config}, newRecordingCore())
+	inst, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), adapter.StartRequest{InstanceID: "direct", ConfigJSON: config}, newRecordingCore()))
 	if inst != nil {
 		registerStop(t, inst)
 	}
@@ -480,13 +490,13 @@ func TestCredentialsStayRedacted(t *testing.T) {
 	server.Push(json.RawMessage(`{"update_id":1,"message":{"message_id":1,"date":123,"chat":{"id":9,"type":"private"},"text":"hello"}}`))
 	core := newRecordingCore()
 	var attempts atomic.Int64
-	core.deliver = func(ctx context.Context, e *msg.Event, raw []byte) (bool, error) {
+	core.deliver = func(ctx context.Context, events []*msg.Event, raw []byte) ([]bool, error) {
 		if attempts.Add(1) == 1 {
-			return false, fmt.Errorf("failed URL %s/botlocal-secret-token/getUpdates", server.URL())
+			return nil, fmt.Errorf("failed URL %s/botlocal-secret-token/getUpdates", server.URL())
 		}
-		return false, core.SaveCursor(ctx, raw)
+		return make([]bool, len(events)), core.SaveCursor(ctx, raw)
 	}
-	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +515,7 @@ func TestCredentialsStayRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "unreachable", ConfigJSON: config}, newRecordingCore())
+	_, err = New(component.Metadata{}).Start(adapter.NewContext(context.Background(), adapter.StartRequest{InstanceID: "unreachable", ConfigJSON: config}, newRecordingCore()))
 	if err == nil || strings.Contains(err.Error(), "local-secret-token") || !strings.Contains(err.Error(), "bot<redacted>") {
 		t.Fatalf("unsafe Start error: %v", err)
 	}
@@ -521,22 +531,22 @@ func TestSequentialAcknowledgements(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	var calls atomic.Int64
-	core.deliver = func(ctx context.Context, e *msg.Event, raw []byte) (bool, error) {
+	core.deliver = func(ctx context.Context, events []*msg.Event, raw []byte) ([]bool, error) {
 		if calls.Add(1) == 1 {
 			close(entered)
 			// 首条交付暂停至测试确认顺序，Stop 仍可取消该等待。
 			select {
 			case <-release:
 			case <-ctx.Done():
-				return false, ctx.Err()
+				return nil, ctx.Err()
 			}
 		}
 		core.mu.Lock()
-		core.events = append(core.events, e)
+		core.events = append(core.events, events...)
 		core.mu.Unlock()
-		return false, core.SaveCursor(ctx, raw)
+		return make([]bool, len(events)), core.SaveCursor(ctx, raw)
 	}
-	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +584,7 @@ func TestNonMessageEvents(t *testing.T) {
 		server.Push(json.RawMessage(raw))
 	}
 	core := newRecordingCore()
-	instance, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+	instance, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -613,57 +623,49 @@ func registerStop(t *testing.T, running adapter.Instance) {
 	})
 }
 
-// TestReactionCursorSurvivesRestart 验证多事件 update 中途停止时保留旧游标，重启后完整重拉。
+// TestReactionCursorSurvivesRestart 验证多事件 update 尚未提交时停止保留旧游标，重启后完整重拉。
 func TestReactionCursorSurvivesRestart(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	server.Push(json.RawMessage(`{"update_id":10,"message_reaction":{"date":123,"chat":{"id":-1},"user":{"id":7},"message_id":1,"old_reaction":[],"new_reaction":[{"type":"emoji","emoji":"👍"},{"type":"emoji","emoji":"❤"}]}}`))
 	core := newRecordingCore()
-	second := make(chan struct{})
-	var calls atomic.Int64
-	core.deliver = func(ctx context.Context, e *msg.Event, raw []byte) (bool, error) {
-		if calls.Add(1) == 2 {
-			close(second) // 告知测试第二条交付已开始，随后由 Stop 取消。
-			<-ctx.Done()
-			return false, ctx.Err()
+	entered := make(chan struct{})
+	core.deliver = func(ctx context.Context, events []*msg.Event, raw []byte) ([]bool, error) {
+		if len(events) != 2 {
+			t.Errorf("partial update of %d events", len(events))
 		}
-		return true, core.SaveCursor(ctx, raw)
+		close(entered)
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
 	a := New(component.Metadata{})
 	request := startRequest(t, server)
-	running, err := a.Start(context.Background(), request, core)
+	running, err := a.Start(adapter.NewContext(context.Background(), request, core))
 	if err != nil {
 		t.Fatal(err)
 	}
 	registerStop(t, running)
-	waitSaved(t, second)
+	waitSaved(t, entered)
 	if err := running.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	core.mu.Lock()
-	saved := core.cursors[0]
+	if len(core.offsets) != 0 || len(core.events) != 0 {
+		t.Errorf("partial update persisted: offsets=%v events=%v", core.offsets, core.events)
+	}
 	core.mu.Unlock()
-	if saved.Offset != 0 {
-		t.Fatalf("reaction update completed before its final event: offset=%d", saved.Offset)
-	}
-	request.Cursor, err = json.Marshal(saved)
-	if err != nil {
-		t.Fatal(err)
-	}
 	restarted := newRecordingCore()
-	running, err = a.Start(context.Background(), request, restarted)
+	running, err = a.Start(adapter.NewContext(context.Background(), request, restarted))
 	if err != nil {
 		t.Fatal(err)
 	}
 	registerStop(t, running)
-	for range 2 {
-		waitSaved(t, restarted.saved)
-	}
+	waitSaved(t, restarted.saved)
 	if err := running.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	restarted.mu.Lock()
 	defer restarted.mu.Unlock()
-	if len(restarted.events) != 2 || restarted.events[0].Payload.(*msg.ReactionAddedPayload).Reaction != "👍" || restarted.events[1].Payload.(*msg.ReactionAddedPayload).Reaction != "❤" || restarted.offsets[0] != 0 || restarted.offsets[1] != 11 {
+	if len(restarted.events) != 2 || restarted.events[0].Payload.(*msg.ReactionAddedPayload).Reaction != "👍" || restarted.events[1].Payload.(*msg.ReactionAddedPayload).Reaction != "❤" || !reflect.DeepEqual(restarted.offsets, []int64{11}) {
 		t.Fatalf("restarted reactions=%v cursors=%v", restarted.events, restarted.offsets)
 	}
 }
@@ -679,7 +681,7 @@ func TestMalformedUpdateDoesNotBlockFollowingMessage(t *testing.T) {
 			server := telegramtest.NewServer(t, "local-secret-token")
 			server.Push(json.RawMessage(bad), json.RawMessage(`{"update_id":11,"message":{"message_id":2,"date":124,"chat":{"id":9,"type":"private"},"text":"following"}}`))
 			core := newRecordingCore()
-			running, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+			running, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -706,7 +708,7 @@ func TestPlatformPermissions(t *testing.T) {
 		json.RawMessage(`{"status":"creator","user":{"id":7,"is_bot":false,"first_name":"Owner"},"is_anonymous":false}`),
 		json.RawMessage(`{"status":"administrator","user":{"id":8,"is_bot":false,"first_name":"Admin"},"is_anonymous":false}`))
 	core := newRecordingCore()
-	running, err := New(component.Metadata{}).Start(context.Background(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -803,7 +805,7 @@ func TestInvalidUpdateIDReportsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := newRecordingCore()
-	running, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "invalid-id", ConfigJSON: raw}, core)
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), adapter.StartRequest{InstanceID: "invalid-id", ConfigJSON: raw}, core))
 	if err != nil {
 		t.Fatal(err)
 	}

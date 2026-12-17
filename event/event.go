@@ -43,23 +43,23 @@ type ChatMigratedPayload struct {
 
 var (
 	// ForumTopicCreated 声明创建话题事件。
-	ForumTopicCreated = eventapi.Event[ForumTopicCreatedPayload]("telegram.forum_topic_created", 1)
+	ForumTopicCreated = eventapi.Chat[ForumTopicCreatedPayload]("telegram.forum_topic_created", 1)
 
 	// ForumTopicEdited 声明编辑话题事件。
-	ForumTopicEdited = eventapi.Event[ForumTopicEditedPayload]("telegram.forum_topic_edited", 1)
+	ForumTopicEdited = eventapi.Chat[ForumTopicEditedPayload]("telegram.forum_topic_edited", 1)
 
 	// ForumTopicClosed 声明关闭话题事件。
-	ForumTopicClosed = eventapi.Event[ForumTopicClosedPayload]("telegram.forum_topic_closed", 1)
+	ForumTopicClosed = eventapi.Chat[ForumTopicClosedPayload]("telegram.forum_topic_closed", 1)
 
 	// ForumTopicReopened 声明重新开放话题事件。
-	ForumTopicReopened = eventapi.Event[ForumTopicReopenedPayload]("telegram.forum_topic_reopened", 1)
+	ForumTopicReopened = eventapi.Chat[ForumTopicReopenedPayload]("telegram.forum_topic_reopened", 1)
 
 	// MessagePinned 声明置顶消息事件。
-	MessagePinned = eventapi.Event[MessagePinnedPayload]("telegram.message_pinned", 1)
+	MessagePinned = eventapi.Chat[MessagePinnedPayload]("telegram.message_pinned", 1)
 
 	// ChatTitleChanged 声明会话改名事件。
-	ChatTitleChanged = eventapi.Event[ChatTitleChangedPayload]("telegram.chat_title_changed", 1)
+	ChatTitleChanged = eventapi.Chat[ChatTitleChangedPayload]("telegram.chat_title_changed", 1)
 
 	// ChatMigrated 声明超级群迁移事件。
-	ChatMigrated = eventapi.Event[ChatMigratedPayload]("telegram.chat_migrated", 1)
+	ChatMigrated = eventapi.Chat[ChatMigratedPayload]("telegram.chat_migrated", 1)
 )

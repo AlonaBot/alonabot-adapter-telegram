@@ -15,105 +15,111 @@ import (
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-const mediaReadChunk = 1 << 20 // CONTRACTS §1.3：每次媒体读取至多 1 MiB。
-
 type sentMessage struct {
-	ID   *int64 `json:"message_id"` // nil 表示平台遗漏 ID 并报错；0 在 SendChain 中表示已接受但无可用 ID。
-	Date int64  `json:"date"`       // Unix 秒；SendChain 仅以非零值填写 ProviderAcceptedAt。
+	ID   *int64 `json:"message_id"` // nil 表示平台遗漏 ID；0 表示已接受但无可用 ID。
+	Date int64  `json:"date"`       // Unix 秒；只以非零值填写接收时间。
 }
 
-// SendChain 完整预检后依次执行物理操作，失败时返回已发生的结果和安全错误。
-func (i *instance) SendChain(ctx context.Context, to string, chain msg.Chain) (*msg.SendResult, *errcode.Error) {
-	// 1. 校验完整输入链并生成发送计划，预检失败时返回拒绝回执。
-	result := &msg.SendResult{Session: to, Status: msg.SendRejected}
+// Send 将直接发送与 SDK 共用相同的物理计划和逐项回执。
+func (i *instance) Send(ctx context.Context, to string, chain msg.Chain) (*msg.SendResult, *errcode.Error) {
+	operations, safe := i.SendPlan(ctx, to, chain)
+	if safe != nil {
+		result := adapter.Rejected()
+		result.Session = to
+		return result, safe
+	}
+	return adapter.ExecuteSendPlan(ctx, to, len(chain), operations)
+}
+
+// SendPlan 校验整链并绑定物理操作；媒体在所属操作执行时才读取。
+func (i *instance) SendPlan(_ context.Context, to string, chain msg.Chain) ([]adapter.SendOperation, *errcode.Error) {
 	target, safe := parseChatTarget(to)
 	if safe != nil {
-		return result, safe
+		return nil, safe
 	}
 	plan, safe := buildSendPlan(target, chain)
 	if safe != nil {
-		return result, safe
+		return nil, safe
 	}
-	safe = i.checkChatType(ctx, target)
-	if safe != nil {
-		return result, safe
-	}
-
-	// 2. 为全部计划操作预置未尝试回执，保留每项的原始片段下标。
+	operations := make([]adapter.SendOperation, len(plan.operations))
 	for index, operation := range plan.operations {
-		result.PartResults = append(result.PartResults, msg.PartResult{PartIndex: uint32(index), SegmentIndexes: operation.segmentIndexes, Status: msg.PartNotAttempted})
-	}
-
-	// 3. 依次执行物理请求并记录平台确认；遇到失败或调用方取消后停止后续操作。
-	for index, operation := range plan.operations {
-		part := &result.PartResults[index]
-		if err := ctx.Err(); err != nil {
-			safe = i.platformSendError(ctx, err)
-			part.Error = safe
-			break
-		}
-
-		// 到达当前操作才分块读取并上传 Core token 媒体；
-		// inline_base64 已在规划阶段完整解码并保存在 plannedUpload.content 中。
-		i.usedSendCapabilities(result, operation)
-		var messages []sentMessage
-		var message sentMessage
-		var response any = &message
-		if operation.method == "sendMediaGroup" {
-			response = &messages
-		}
-		var err error
-		if len(operation.uploads) > 0 {
-			err = i.client.multipart(ctx, operation.method, operation.params, operation.uploads, i.writeSendMedia, response)
-		} else {
-			err = i.client.call(ctx, operation.method, operation.params, response)
-		}
-		if err == nil {
-			if operation.method != "sendMediaGroup" {
-				messages = []sentMessage{message}
-			}
-			if len(messages) == 0 {
-				err = errors.New("telegram returned no messages")
-			}
-			for _, message := range messages {
-				if message.ID == nil {
-					err = errors.New("telegram message has no message_id")
-					break
+		operations[index] = adapter.SendOperation{
+			SegmentIndexes: operation.segmentIndexes,
+			Execute: func(ctx context.Context) (*msg.SendResult, *errcode.Error) {
+				if index == 0 {
+					if safe := i.checkChatType(ctx, target); safe != nil {
+						return adapter.Rejected(), safe
+					}
 				}
-			}
-		}
-		if err != nil {
-			part.Status = msg.PartUnknown
-			var api *apiError
-			if errors.As(err, &api) {
-				part.Status = msg.PartRejected
-			}
-			safe = i.platformSendError(ctx, err)
-			part.Error = safe
-			break
-		}
-
-		// 保留所有已确认 ID；零 ID 只记录平台已接受的事实。
-		part.Status = msg.PartAccepted
-		for _, message := range messages {
-			if *message.ID == 0 {
-				part.MessageIDsUnavailable = true
-				continue
-			}
-			id := strconv.FormatInt(*message.ID, 10)
-			part.PlatformMessageIDs = append(part.PlatformMessageIDs, id)
-			if result.ProviderAcceptedAt.IsZero() && message.Date != 0 {
-				result.ProviderAcceptedAt = time.Unix(message.Date, 0)
-			}
+				return i.sendOperation(ctx, operation)
+			},
 		}
 	}
+	return operations, nil
+}
 
-	// 4. 由 SDK 汇总实际物理操作，保留失败之后全部未尝试项。
-	receipt := adapter.NewReceipt(to)
-	for _, part := range result.PartResults {
-		receipt.Add(part)
+// sendOperation 执行一次 Bot API 发送，保留相册消息和可用 ID。
+func (i *instance) sendOperation(ctx context.Context, operation sendOperation) (*msg.SendResult, *errcode.Error) {
+	// 1. 调用平台；上传只读取当前操作使用的媒体。
+	result := adapter.Accepted()
+	i.usedSendCapabilities(result, operation)
+	var messages []sentMessage
+	var message sentMessage
+	var response any = &message
+	if operation.method == "sendMediaGroup" {
+		response = &messages
 	}
-	return receipt.Result(result.ProviderAcceptedAt, result.CapabilitiesUsed)
+	var err error
+	if len(operation.uploads) > 0 {
+		err = i.client.multipart(ctx, operation.method, operation.params, operation.uploads, i.writeSendMedia, response)
+	} else {
+		err = i.client.call(ctx, operation.method, operation.params, response)
+	}
+	if err != nil {
+		result.Status = msg.SendUnknown
+		var api *apiError
+		if errors.As(err, &api) {
+			result.Status = msg.SendRejected
+		}
+		return result, i.platformSendError(ctx, err)
+	}
+	if operation.method != "sendMediaGroup" {
+		messages = []sentMessage{message}
+	}
+
+	// 2. 零 ID 代表已接收但无法引用；记录相册中可确认的部分。
+	part := msg.PartResult{Status: msg.PartAccepted}
+	complete, accepted := len(messages) > 0, false
+	for _, returned := range messages {
+		if returned.ID == nil {
+			complete = false
+			continue
+		}
+		accepted = true
+		if *returned.ID == 0 {
+			part.MessageIDsUnavailable = true
+		} else {
+			part.PlatformMessageIDs = append(part.PlatformMessageIDs, strconv.FormatInt(*returned.ID, 10))
+		}
+		if result.ProviderAcceptedAt.IsZero() && returned.Date != 0 {
+			result.ProviderAcceptedAt = time.Unix(returned.Date, 0)
+		}
+	}
+	if accepted {
+		result.PartResults = append(result.PartResults, part)
+	}
+	if complete {
+		result.PlatformMessageIDs = part.PlatformMessageIDs
+		return result, nil
+	}
+	safe := planError(errcode.ProtocolError, "telegram response omitted message IDs")
+	result.Status = msg.SendUnknown
+	if accepted {
+		result.Status = msg.SendPartial
+		result.PlatformMessageIDs = part.PlatformMessageIDs
+	}
+	result.PartResults = append(result.PartResults, msg.PartResult{Status: msg.PartUnknown, Error: safe})
+	return result, safe
 }
 
 // writeSendMedia 将内联字节或 Core 令牌内容写入当前上传；取消和读取、写入错误原样返回。
@@ -124,24 +130,13 @@ func (i *instance) writeSendMedia(ctx context.Context, writer io.Writer, upload 
 		return err
 	}
 
-	// 2. 令牌来源从零偏移分块读取，逐块写入，任一失败立即返回原始原因。
-	var offset uint64
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		chunk, next, eof, err := i.core.ReadMedia(ctx, upload.token, offset, mediaReadChunk)
-		if err != nil {
-			return err
-		}
-		if _, err := writer.Write(chunk); err != nil {
-			return err
-		}
-		if eof {
-			return nil
-		}
-		offset = next
+	// 2. 令牌来源按本操作的上下文分块读取，保留上传和关闭错误。
+	reader, err := adapter.OpenMedia(ctx, i.core, upload.token)
+	if err != nil {
+		return err
 	}
+	_, err = io.Copy(writer, reader)
+	return errors.Join(err, reader.Close())
 }
 
 // platformSendError 保留完整脱敏文本及 SDK、平台错误码，只将调用方 ctx 的实际结束映射为取消或到期。

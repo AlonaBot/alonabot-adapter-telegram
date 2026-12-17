@@ -2,7 +2,7 @@
 
 [English](usage.md)
 
-此版本需要配套的 Core v0.6.0。安装后在 Core 添加 Telegram 账号，实例配置由 [adapter_config_schema.json](../adapter_config_schema.json) 声明。
+此版本需要支持组件协议 3.0 的 Core。安装后在 Core 添加 Telegram 账号，实例配置由 [adapter_config_schema.json](../adapter_config_schema.json) 声明。
 
 ## 实例配置
 
@@ -57,10 +57,12 @@ Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 例如，在消息 Handler 中置顶当前消息：
 
 ```go
-_, err := action.PinChatMessage(c, c.Event().Ref(), action.PinChatMessageParams{})
+_, err := action.PinChatMessageRef(c, c.Event().Ref(), action.PinChatMessageParams{})
 ```
 
-调用者为 `sdk/action.Caller`，支持 具备 `CallAction` 的专用 SDK Context、`*sdk.AdapterClient` 与后台 `sdk/action.NewClient(ctx)`。目标会话使用 `实例:类型:会话ID[#话题]`，例如 `mybot:private:777` 或 `mybot:group:-100123#45`。Telegram 聊天 ID 使用标准十进制写法。正数使用 `private`，负数群组使用 `group`，频道使用 `channel`。发送、编辑、撤回和会话动作会拒绝类型与平台不符的目标并返回 `INVALID_ARGUMENT`。如果只有负数 ID，可通过 `telegram.get_chat` 查询已获准会话的类型。原先通过 `send.Via("mybot")` 选择实例的调用，将实例写入 sid 并移除选项。消息操作使用 `sid/消息ID` 句柄，例如 `mybot:group:-100123#45/42`。参数中的 Telegram ID 仍使用十进制字符串。`action.Call` 返回完整 Bot API `result` JSON 与错误；带类型结果将 ID 读为字符串。成员管理成功会作废管理员缓存。
+带类型动作默认使用调用者的会话。需要其他会话时，传 `action.Telegram.Client(c).To(sid)`。SID 格式为 `实例:类型:会话ID[#话题]`，例如 `mybot:private:777` 或 `mybot:group:-100123#45`。账号和会话仍须由 Core 授权；会话类型与 Telegram 实际类型不符时返回 `INVALID_ARGUMENT`。仅知道负数 ID 时，可通过 `GetChat` 确认会话类型。
+
+`PinChatMessageRef`、`UnpinChatMessageRef` 和 `SetMessageReactionRef` 使用消息句柄自身的 SID 与消息 ID，例如 `mybot:group:-100123#45/42`。普通 `UnpinChatMessage(c, action.UnpinChatMessageParams{})` 撤销最近一条置顶。参数 ID 使用十进制字符串，查询返回原生 `int64` ID。若需要完整原始结果和错误，使用 `action.GetChatDef.CallRaw(c, action.Empty{})`。成员管理成功会作废管理员缓存。
 
 `action.Typing(ctx, to)` 立即发送输入状态，每 4 秒刷新，随 ctx 结束。`action.StreamDraft(ctx, to, draftID, updates)` 更新私聊草稿，`draftID` 为非零十进制字符串。通用 Markdown 改用 `action.DraftUpdate{Text: "**正在写**", Markdown: true}`，省略 `Markdown` 时按纯文本显示。每次更新独立设置。Markdown 帧暂时无法解析或转换为 Telegram 实体时，草稿显示原文。例如链接地址尚未填写时，草稿显示 `[说明]()`，地址补全后显示链接。关闭输入后，最后一次内容经 `send.Send` 按该帧的格式校验、发送并执行出站 Hook。发送选项使用 `send.Options`，仅作用于最终发送。其他正式 Markdown 消息使用 `message.Markdown("**正文**")`。直接调用 `SendMessageDraft` 时，`parse_mode` 可留空或填写 `Markdown`、`HTML`，也可设置 `can_stop` 和 `keep_on_stop`。
 
@@ -72,7 +74,7 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 })
 ```
 
-成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/telegram/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
+轮询一次平台更新只提交一个事件批次，按平台生成顺序入队；没有事件时单独推进游标。成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/telegram/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
 
 ## 命令菜单
 

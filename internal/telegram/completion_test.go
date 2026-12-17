@@ -24,7 +24,7 @@ import (
 // startCompletion 启动真实实例并登记停止清理，供 Bot API 主路径验收共用。
 func startCompletion(t *testing.T, server *telegramtest.Server, core adapter.Core) *instance {
 	t.Helper()
-	running, err := New(component.Metadata{}).Start(t.Context(), startRequest(t, server), core)
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +112,8 @@ type interruptedMediaCore struct {
 }
 
 // ReadMedia 用 entered 通知测试已开始取件，等待取消或返回预设分块故障。
+const fixtureMediaChunk = 1 << 20 // Core 媒体读取单块上限。
+
 func (c *interruptedMediaCore) ReadMedia(ctx context.Context, _ string, offset uint64, _ uint32) ([]byte, uint64, bool, error) {
 	if c.entered != nil {
 		close(c.entered) // 当前场景只读取这一文件，通知测试可以取消上传。
@@ -121,7 +123,7 @@ func (c *interruptedMediaCore) ReadMedia(ctx context.Context, _ string, offset u
 	if offset > 0 {
 		return nil, offset, false, c.failure
 	}
-	return bytes.Repeat([]byte("x"), mediaReadChunk), mediaReadChunk, false, nil
+	return bytes.Repeat([]byte("x"), fixtureMediaChunk), fixtureMediaChunk, false, nil
 }
 
 // TestStreamingFailure 保留读取原因和取消，后续物理操作停在未尝试状态。
@@ -247,73 +249,74 @@ func TestPlatformActions(t *testing.T) {
 	caller := instanceActionCaller{instance: running, ctx: t.Context()}
 	to := "test-instance:group:-9#77"
 	ref := msg.Ref(to, "42")
+	client := action.Telegram.Client(caller).To(to)
 	cases := []struct {
 		name string
 		call func() error
 	}{
 		{"banChatMember", func() error {
-			_, err := action.BanChatMember(caller, to, action.BanChatMemberParams{UserID: "7"})
+			_, err := action.BanChatMember(client, action.BanChatMemberParams{UserID: "7"})
 			return err
 		}},
 		{"unbanChatMember", func() error {
-			_, err := action.UnbanChatMember(caller, to, action.UnbanChatMemberParams{UserID: "7"})
+			_, err := action.UnbanChatMember(client, action.UnbanChatMemberParams{UserID: "7"})
 			return err
 		}},
 		{"restrictChatMember", func() error {
-			_, err := action.RestrictChatMember(caller, to, action.RestrictChatMemberParams{UserID: "7"})
+			_, err := action.RestrictChatMember(client, action.RestrictChatMemberParams{UserID: "7"})
 			return err
 		}},
 		{"pinChatMessage", func() error {
-			_, err := action.PinChatMessage(caller, ref, action.PinChatMessageParams{})
+			_, err := action.PinChatMessageRef(action.Telegram.Client(caller).To("test-instance:group:-10"), ref, action.PinChatMessageParams{MessageID: "100"})
 			return err
 		}},
 		{"unpinChatMessage", func() error {
-			_, err := action.UnpinChatMessage(caller, ref, action.UnpinChatMessageParams{})
+			_, err := action.UnpinChatMessageRef(action.Telegram.Client(caller).To("test-instance:group:-10"), ref, action.UnpinChatMessageParams{MessageID: "100"})
 			return err
 		}},
 		{"setMessageReaction", func() error {
-			_, err := action.SetMessageReaction(caller, ref, action.SetMessageReactionParams{})
+			_, err := action.SetMessageReactionRef(action.Telegram.Client(caller).To("test-instance:group:-10"), ref, action.SetMessageReactionParams{MessageID: "100"})
 			return err
 		}},
 		{"getChat", func() error {
-			chat, err := action.GetChat(caller, to)
-			if chat.ID != "-9" {
+			chat, err := action.GetChat(client, action.Empty{})
+			if chat.ID != -9 {
 				t.Errorf("chat=%+v", chat)
 			}
 			return err
 		}},
 		{"getChatMember", func() error {
-			member, err := action.GetChatMember(caller, to, action.GetChatMemberParams{UserID: "7"})
-			if member.User.ID != "7" {
+			member, err := action.GetChatMember(client, action.GetChatMemberParams{UserID: "7"})
+			if member.User.ID != 7 {
 				t.Errorf("member=%+v", member)
 			}
 			return err
 		}},
 		{"getChatMemberCount", func() error {
-			count, err := action.GetChatMemberCount(caller, to)
+			count, err := action.GetChatMemberCount(client, action.Empty{})
 			if count != 3 {
 				t.Errorf("count=%d", count)
 			}
 			return err
 		}},
 		{"getChatAdministrators", func() error {
-			members, err := action.GetChatAdministrators(caller, to)
-			if len(members) != 1 || members[0].User.ID != "7" {
+			members, err := action.GetChatAdministrators(client, action.Empty{})
+			if len(members) != 1 || members[0].User.ID != 7 {
 				t.Errorf("members=%+v", members)
 			}
 			return err
 		}},
 		{"setChatTitle", func() error {
-			_, err := action.SetChatTitle(caller, to, action.SetChatTitleParams{Title: "Title"})
+			_, err := action.SetChatTitle(client, action.SetChatTitleParams{Title: "Title"})
 			return err
 		}},
-		{"leaveChat", func() error { _, err := action.LeaveChat(caller, to); return err }},
+		{"leaveChat", func() error { _, err := action.LeaveChat(client, action.Empty{}); return err }},
 		{"sendChatAction", func() error {
-			_, err := action.SendChatAction(caller, to, action.SendChatActionParams{Action: "typing"})
+			_, err := action.SendChatAction(client, action.SendChatActionParams{Action: "typing"})
 			return err
 		}},
 		{"sendMessageDraft", func() error {
-			_, err := action.SendMessageDraft(caller, "test-instance:private:9#77", action.SendMessageDraftParams{DraftID: "123", Text: "partial", CanStop: true})
+			_, err := action.SendMessageDraft(action.Telegram.Client(caller).To("test-instance:private:9#77"), action.SendMessageDraftParams{DraftID: "123", Text: "partial", CanStop: true})
 			return err
 		}},
 	}
@@ -333,7 +336,7 @@ func TestPlatformActions(t *testing.T) {
 			t.Fatal("message handle leaked to platform")
 		}
 		if r.Method == "pinChatMessage" || r.Method == "unpinChatMessage" || r.Method == "setMessageReaction" {
-			if r.Params["message_id"] != float64(42) {
+			if r.Params["message_id"] != float64(42) || r.Params["chat_id"] != float64(-9) {
 				t.Fatalf("message id=%+v", r)
 			}
 		}
@@ -345,24 +348,32 @@ func TestPlatformActions(t *testing.T) {
 			t.Fatalf("unexpected thread: %+v", r)
 		}
 	}
+	if _, err := action.UnpinChatMessage(client, action.UnpinChatMessageParams{}); err != nil {
+		t.Fatal(err)
+	}
+	unpin := server.Requests()[len(server.Requests())-1]
+	if unpin.Method != "unpinChatMessage" || unpin.Params["message_id"] != nil || unpin.Params["chat_id"] != float64(-9) {
+		t.Fatalf("unpin without id = %+v", unpin)
+	}
 	full := json.RawMessage(`{"id":4503599627370495,"type":"private","new_platform_field":{"value":1234567890123456789}}`)
 	server.SetResult("getChat", full)
-	raw, err := action.Call(caller, "test-instance:private:9", "telegram.get_chat", action.Empty{})
-	if err != nil || !bytes.Equal(raw, full) {
-		t.Fatalf("raw result=%s %v", raw, err)
+	private := action.Telegram.Client(caller).To("test-instance:private:9")
+	result, err := action.GetChatDef.CallRaw(private, action.Empty{})
+	if err != nil || result == nil || !bytes.Equal(result.Raw, full) {
+		t.Fatalf("raw result=%v %v", result, err)
 	}
-	chat, err := action.GetChat(caller, "test-instance:private:9")
-	if err != nil || chat.ID != "4503599627370495" {
+	chat, err := action.GetChat(private, action.Empty{})
+	if err != nil || chat.ID != 4503599627370495 {
 		t.Fatalf("typed id=%+v %v", chat, err)
 	}
 	server.FailMethod("getChat", server.Calls("getChat")+1, 400, "action rejected with partial result")
-	raw, err = action.Call(caller, "test-instance:private:9", "telegram.get_chat", action.Empty{})
-	if err == nil || !bytes.Equal(raw, full) {
-		t.Fatalf("partial raw result=%s %v", raw, err)
+	result, err = action.GetChatDef.CallRaw(private, action.Empty{})
+	if err == nil || result == nil || !bytes.Equal(result.Raw, full) {
+		t.Fatalf("partial raw result=%v %v", result, err)
 	}
 	server.FailMethod("getChat", server.Calls("getChat")+1, 403, "typed action rejected with partial result")
-	chat, err = action.GetChat(caller, "test-instance:private:9")
-	if err == nil || chat.ID != "4503599627370495" {
+	chat, err = action.GetChat(private, action.Empty{})
+	if err == nil || chat.ID != 4503599627370495 {
 		t.Fatalf("typed partial result=%+v %v", chat, err)
 	}
 	before := len(server.Requests())
@@ -376,10 +387,9 @@ func TestPlatformActions(t *testing.T) {
 		{to, "telegram.pin_chat_message", action.PinChatMessageParams{MessageID: "bad"}, errcode.InvalidArgument},
 		{to, "telegram.pin_chat_message", action.PinChatMessageParams{MessageID: "0"}, errcode.InvalidArgument},
 	} {
-		raw, _ := json.Marshal(test.params)
-		_, safe := running.Action(t.Context(), test.to, test.name, 1, raw)
-		if safe == nil || safe.Code != test.code {
-			t.Fatalf("preflight=%v", safe)
+		_, err := caller.CallAction(test.to, test.name, 1, test.params)
+		if errcode.Of(err) != test.code {
+			t.Fatalf("preflight=%v", err)
 		}
 	}
 	if len(server.Requests()) != before {
@@ -391,13 +401,19 @@ func TestPlatformActions(t *testing.T) {
 func TestMemberActionInvalidatesCache(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	running := startCompletion(t, server, newRecordingCore())
-	for _, name := range []string{"telegram.ban_chat_member", "telegram.unban_chat_member", "telegram.restrict_chat_member"} {
+	caller := action.Telegram.Client(instanceActionCaller{instance: running, ctx: t.Context()}).To("test-instance:group:-9")
+	for name, call := range map[string]func() (bool, error){
+		"ban":   func() (bool, error) { return action.BanChatMember(caller, action.BanChatMemberParams{UserID: "7"}) },
+		"unban": func() (bool, error) { return action.UnbanChatMember(caller, action.UnbanChatMemberParams{UserID: "7"}) },
+		"restrict": func() (bool, error) {
+			return action.RestrictChatMember(caller, action.RestrictChatMemberParams{UserID: "7"})
+		},
+	} {
 		running.administratorsMu.Lock()
 		running.administrators[-9] = administratorCache{fetchedAt: time.Now()}
 		running.administratorsMu.Unlock()
-		_, safe := running.Action(t.Context(), "test-instance:group:-9", name, 1, json.RawMessage(`{"user_id":"7","permissions":{}}`))
-		if safe != nil {
-			t.Fatal(safe)
+		if _, err := call(); err != nil {
+			t.Fatal(err)
 		}
 		running.administratorsMu.Lock()
 		_, exists := running.administrators[-9]

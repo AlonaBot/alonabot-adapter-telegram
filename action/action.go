@@ -1,124 +1,89 @@
-// Package action 提供 Telegram v1 平台动作及输入状态、草稿助手。
+// Package action 定义 Telegram 平台动作及输入状态、草稿助手。
 //
-// 所有 ID 使用十进制字符串；消息操作传入 message.Ref 句柄。
-// [Call] 保留完整平台结果，[GetChat] 等类型化函数解码常用字段；
-// [Typing] 和 [StreamDraft] 的生命周期由调用者的 context 控制。
+// 参数 ID 使用十进制字符串；返回值保留 Telegram 原生整数 ID。每个定义的 CallRaw
+// 保留原始结果和可能同时存在的错误。消息句柄入口优先使用句柄自身的会话。
 package action
 
 import (
-	"encoding/json"
-	"errors"
-	"strings"
-
 	platform "github.com/AlonaBot/AlonaBot/sdk/action"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-// Call 保留平台动作的完整结果 JSON 和错误；name 使用 telegram. 前缀，版本固定为 1。
-func Call(c platform.Caller, to, name string, params any) (json.RawMessage, error) {
-	return c.CallAction(to, name, 1, params)
-}
+// Telegram 为平台动作和显式跨会话调用提供命名空间。
+const Telegram = adapter.Namespace("telegram")
 
-// call 调用平台动作并解码类型化结果，结果与错误同时存在时保留两者，解码错误合并返回。
-func call[R any](c platform.Caller, to, name string, params any) (R, error) {
-	// 1. 先保留平台原文和调用错误；缺少结果时直接返回该错误。
-	var result R
-	raw, err := Call(c, to, name, params)
-	if len(raw) == 0 {
-		return result, err
-	}
+var (
+	// BanChatMemberDef 共享 BanChatMember 的类型、协议身份和发现信息。
+	BanChatMemberDef, BanChatMember = platform.Chat[BanChatMemberParams, bool](Telegram).
+					Name("ban_chat_member").Description("封禁指定成员。until_date 为 0 时永久封禁。").Effect(platform.Destructive).Export()
+	// UnbanChatMemberDef 共享 UnbanChatMember 的类型、协议身份和发现信息。
+	UnbanChatMemberDef, UnbanChatMember = platform.Chat[UnbanChatMemberParams, bool](Telegram).
+						Name("unban_chat_member").Description("解除指定成员的封禁。").Effect(platform.Write).Export()
+	// RestrictChatMemberDef 共享 RestrictChatMember 的类型、协议身份和发现信息。
+	RestrictChatMemberDef, RestrictChatMember = platform.Chat[RestrictChatMemberParams, bool](Telegram).
+							Name("restrict_chat_member").Description("设置超级群指定成员的发言等权限。").Effect(platform.Write).Export()
+	// PinChatMessageDef 共享 PinChatMessage 的类型、协议身份和发现信息。
+	PinChatMessageDef, PinChatMessage = platform.Chat[PinChatMessageParams, bool](Telegram).
+						Name("pin_chat_message").Description("置顶会话中的指定消息。").Effect(platform.Write).Export()
+	// UnpinChatMessageDef 共享 UnpinChatMessage 的类型、协议身份和发现信息。
+	UnpinChatMessageDef, UnpinChatMessage = platform.Chat[UnpinChatMessageParams, bool](Telegram).
+						Name("unpin_chat_message").Description("取消指定消息的置顶；未提供消息 ID 时取消最近一条。").Effect(platform.Write).Export()
+	// SetMessageReactionDef 共享 SetMessageReaction 的类型、协议身份和发现信息。
+	SetMessageReactionDef, SetMessageReaction = platform.Chat[SetMessageReactionParams, bool](Telegram).
+							Name("set_message_reaction").Description("为指定消息设置或清除机器人的回应。").Effect(platform.Write).Export()
+	// GetChatDef 共享 GetChat 的类型、协议身份和发现信息。
+	GetChatDef, GetChat = platform.Chat[Empty, Chat](Telegram).
+				Name("get_chat").Description("读取会话名称、类型与公开信息。").Effect(platform.ReadOnly).Export()
+	// GetChatMemberDef 共享 GetChatMember 的类型、协议身份和发现信息。
+	GetChatMemberDef, GetChatMember = platform.Chat[GetChatMemberParams, ChatMember](Telegram).
+					Name("get_chat_member").Description("查询指定成员的状态与公开信息。").Effect(platform.ReadOnly).Export()
+	// GetChatMemberCountDef 共享 GetChatMemberCount 的类型、协议身份和发现信息。
+	GetChatMemberCountDef, GetChatMemberCount = platform.Chat[Empty, uint64](Telegram).
+							Name("get_chat_member_count").Description("读取会话的成员总数。").Effect(platform.ReadOnly).Export()
+	// GetChatAdministratorsDef 共享 GetChatAdministrators 的类型、协议身份和发现信息。
+	GetChatAdministratorsDef, GetChatAdministrators = platform.Chat[Empty, []ChatMember](Telegram).
+							Name("get_chat_administrators").Description("查询会话的管理员列表。").Effect(platform.ReadOnly).Export()
+	// SetChatTitleDef 共享 SetChatTitle 的类型、协议身份和发现信息。
+	SetChatTitleDef, SetChatTitle = platform.Chat[SetChatTitleParams, bool](Telegram).
+					Name("set_chat_title").Description("替换会话标题。").Effect(platform.Write).Export()
+	// LeaveChatDef 共享 LeaveChat 的类型、协议身份和发现信息。
+	LeaveChatDef, LeaveChat = platform.Chat[Empty, bool](Telegram).
+				Name("leave_chat").Description("让机器人退出目标会话。").Effect(platform.Destructive).Export()
+	// SendChatActionDef 共享 SendChatAction 的类型、协议身份和发现信息。
+	SendChatActionDef, SendChatAction = platform.Chat[SendChatActionParams, bool](Telegram).
+						Name("send_chat_action").Description("发送输入中或上传中等短期状态。").Effect(platform.Write).Export()
+	// SendMessageDraftDef 共享 SendMessageDraft 的类型、协议身份和发现信息。
+	SendMessageDraftDef, SendMessageDraft = platform.Chat[SendMessageDraftParams, bool](Telegram).
+						Name("send_message_draft").Description("更新私聊草稿；草稿不是最终发送的消息。").Effect(platform.Write).Export()
+)
 
-	// 2. 解码已有结果，保留平台错误及解码失败的完整原因。
-	decodeErr := json.Unmarshal(raw, &result)
-	return result, errors.Join(err, decodeErr)
-}
-
-// BanChatMember 封禁目标会话中的成员。
-func BanChatMember(c platform.Caller, to string, params BanChatMemberParams) (bool, error) {
-	return call[bool](c, to, "telegram.ban_chat_member", params)
-}
-
-// UnbanChatMember 解除成员封禁。
-func UnbanChatMember(c platform.Caller, to string, params UnbanChatMemberParams) (bool, error) {
-	return call[bool](c, to, "telegram.unban_chat_member", params)
-}
-
-// RestrictChatMember 设置超级群成员权限。
-func RestrictChatMember(c platform.Caller, to string, params RestrictChatMemberParams) (bool, error) {
-	return call[bool](c, to, "telegram.restrict_chat_member", params)
-}
-
-// PinChatMessage 置顶消息句柄所指的消息。
-func PinChatMessage(c platform.Caller, ref string, params PinChatMessageParams) (bool, error) {
+// PinChatMessageRef 置顶消息句柄所指消息，忽略 params 中可能带有的 MessageID。
+func PinChatMessageRef(c platform.Caller, ref string, params PinChatMessageParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err
 	}
 	params.MessageID = id
-	return call[bool](c, to, "telegram.pin_chat_message", params)
+	return PinChatMessage(Telegram.Client(c).To(to), params)
 }
 
-// UnpinChatMessage 接受消息句柄；传会话字符串且 MessageID 为空时取消最近的置顶。
-func UnpinChatMessage(c platform.Caller, ref string, params UnpinChatMessageParams) (bool, error) {
-	if !strings.Contains(ref, "/") {
-		return call[bool](c, ref, "telegram.unpin_chat_message", params)
-	}
+// UnpinChatMessageRef 取消指定消息句柄的置顶。取消最近一条时直接调用 UnpinChatMessage，留空 MessageID。
+func UnpinChatMessageRef(c platform.Caller, ref string, params UnpinChatMessageParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err
 	}
 	params.MessageID = id
-	return call[bool](c, to, "telegram.unpin_chat_message", params)
+	return UnpinChatMessage(Telegram.Client(c).To(to), params)
 }
 
-// SetMessageReaction 设置或清除机器人的消息回应。
-func SetMessageReaction(c platform.Caller, ref string, params SetMessageReactionParams) (bool, error) {
+// SetMessageReactionRef 为消息句柄所指消息设置回应，空列表表示清除。
+func SetMessageReactionRef(c platform.Caller, ref string, params SetMessageReactionParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err
 	}
 	params.MessageID = id
-	return call[bool](c, to, "telegram.set_message_reaction", params)
-}
-
-// GetChat 读取会话信息。
-func GetChat(c platform.Caller, to string) (Chat, error) {
-	return call[Chat](c, to, "telegram.get_chat", Empty{})
-}
-
-// GetChatMember 读取指定成员状态。
-func GetChatMember(c platform.Caller, to string, params GetChatMemberParams) (ChatMember, error) {
-	return call[ChatMember](c, to, "telegram.get_chat_member", params)
-}
-
-// GetChatMemberCount 读取成员总数。
-func GetChatMemberCount(c platform.Caller, to string) (uint64, error) {
-	return call[uint64](c, to, "telegram.get_chat_member_count", Empty{})
-}
-
-// GetChatAdministrators 读取管理员列表。
-func GetChatAdministrators(c platform.Caller, to string) ([]ChatMember, error) {
-	return call[[]ChatMember](c, to, "telegram.get_chat_administrators", Empty{})
-}
-
-// SetChatTitle 修改会话标题。
-func SetChatTitle(c platform.Caller, to string, params SetChatTitleParams) (bool, error) {
-	return call[bool](c, to, "telegram.set_chat_title", params)
-}
-
-// LeaveChat 让机器人退出目标会话。
-func LeaveChat(c platform.Caller, to string) (bool, error) {
-	return call[bool](c, to, "telegram.leave_chat", Empty{})
-}
-
-// SendChatAction 立即发布一次输入状态。
-func SendChatAction(c platform.Caller, to string, params SendChatActionParams) (bool, error) {
-	return call[bool](c, to, "telegram.send_chat_action", params)
-}
-
-const sendMessageDraftAction = "telegram.send_message_draft"
-
-// SendMessageDraft 更新私聊临时草稿；最终内容应经普通 Send 发送。
-func SendMessageDraft(c platform.Caller, to string, params SendMessageDraftParams) (bool, error) {
-	return call[bool](c, to, sendMessageDraftAction, params)
+	return SetMessageReaction(Telegram.Client(c).To(to), params)
 }

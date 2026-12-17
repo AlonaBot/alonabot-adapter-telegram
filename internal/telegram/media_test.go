@@ -62,7 +62,7 @@ func TestIncomingMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inst, err := New(component.Metadata{}).Start(context.Background(), adapter.StartRequest{InstanceID: "media", ConfigJSON: config}, core)
+	inst, err := New(component.Metadata{}).Start(adapter.NewContext(context.Background(), adapter.StartRequest{InstanceID: "media", ConfigJSON: config}, core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestCustomFileBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.ConfigJSON = config
-	running, err := New(component.Metadata{}).Start(t.Context(), request, newRecordingCore())
+	running, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), request, newRecordingCore()))
 	if err != nil {
 		t.Fatal(err)
 	}
