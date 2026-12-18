@@ -36,12 +36,10 @@ func (i *instance) Edit(ctx context.Context, to string, platformMessageID string
 		partResult.Error = safe
 		return result, safe
 	}
-	used := map[string]bool{editCapability: true, "message.buttons": params["reply_markup"] != nil}
-	for _, capability := range i.Capabilities() {
-		if used[capability.Name] {
-			result.CapabilitiesUsed = append(result.CapabilitiesUsed, capability)
-		}
+	if params["reply_markup"] != nil {
+		result.CapabilitiesUsed = append(result.CapabilitiesUsed, usedCapability(buttonsCapability))
 	}
+	result.CapabilitiesUsed = append(result.CapabilitiesUsed, usedCapability(editCapability))
 
 	// 2. 提交唯一一次请求，沿用发送的明确拒绝和未知结果分类。
 	var message sentMessage

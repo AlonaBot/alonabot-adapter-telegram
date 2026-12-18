@@ -110,9 +110,13 @@ func TestSendPlan(t *testing.T) {
 			switch scenario {
 			case "accepted":
 				var names []string
+				limit := &msg.TextLimit{Max: maxTextUTF16, Unit: msg.TextUTF16CodeUnits}
 				for _, capability := range result.CapabilitiesUsed {
 					if capability.Version != 1 || !capability.Supported {
 						t.Fatalf("used capability: %v", capability)
+					}
+					if capability.Name == "message.send" && !reflect.DeepEqual(capability.TextLimit, limit) {
+						t.Fatalf("receipt limit: %v", capability.TextLimit)
 					}
 					names = append(names, capability.Name)
 				}
@@ -120,8 +124,26 @@ func TestSendPlan(t *testing.T) {
 				if !reflect.DeepEqual(names, []string{"message.album", "message.buttons", "message.reference", "message.send"}) {
 					t.Fatalf("used capabilities: %v", names)
 				}
-				if !reflect.DeepEqual(platformCapabilities(), running.Capabilities()) {
-					t.Fatal("declared and instance capabilities differ")
+				descriptor, err := adapter.Bind(New(component.Metadata{})).Freeze()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var supported []string
+				for _, capability := range descriptor.Capabilities {
+					if !capability.Supported || capability.Version != 1 {
+						t.Fatalf("declared capability: %v", capability)
+					}
+					if capability.Name == "message.send" && !reflect.DeepEqual(capability.TextLimit, limit) {
+						t.Fatalf("send limit: %v", capability.TextLimit)
+					}
+					supported = append(supported, capability.Name)
+				}
+				if !slices.Equal(supported, []string{
+					"commands.sync", "media.read", "message.buttons", "message.delete", "message.edit",
+					"message.file", "message.image", "message.markdown", "message.mention",
+					"message.reference", "message.send", "message.text", "message.video", "message.voice",
+				}) {
+					t.Fatalf("declared capabilities: %v", supported)
 				}
 				if safe != nil || result.Status != msg.SendAccepted || !reflect.DeepEqual(result.PlatformMessageIDs, []string{"1", "2", "3", "4", "5"}) || result.PrimaryPlatformMessageID != "1" {
 					t.Fatalf("accepted: %v %v", result, safe)
