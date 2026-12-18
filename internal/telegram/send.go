@@ -62,7 +62,7 @@ func (i *instance) SendPlan(_ context.Context, to string, chain msg.Chain) ([]ad
 func (i *instance) sendOperation(ctx context.Context, operation sendOperation) (*msg.SendResult, *errcode.Error) {
 	// 1. 调用平台；上传只读取当前操作使用的媒体。
 	result := adapter.Accepted()
-	i.usedSendCapabilities(result, operation)
+	result.CapabilitiesUsed = usedSendCapabilities(operation)
 	var messages []sentMessage
 	var message sentMessage
 	var response any = &message
@@ -173,41 +173,29 @@ func (i *instance) platformSendError(ctx context.Context, err error) *errcode.Er
 	return planError(code, message)
 }
 
-// usedSendCapabilities 向 result.CapabilitiesUsed 追加当前操作实际使用且尚未记录的能力。
-// result 必须非 nil，其余字段保留；此操作只读取平台声明，不发送请求或返回错误。
-func (i *instance) usedSendCapabilities(result *msg.SendResult, operation sendOperation) {
-	// 1. 从当前请求的方法与参数识别实际使用的能力名称。
-	names := []string{"message.send"}
+const buttonsCapability = "message.buttons"
+
+// usedCapability 记录单次平台操作使用的标准能力。
+func usedCapability(name string) msg.Capability {
+	return msg.Capability{Name: name, Version: 1, Supported: true}
+}
+
+// usedSendCapabilities 按请求方法和参数记录本次发送使用的能力。
+func usedSendCapabilities(operation sendOperation) []msg.Capability {
+	send := usedCapability("message.send")
+	send.TextLimit = &msg.TextLimit{Max: maxTextUTF16, Unit: msg.TextUTF16CodeUnits}
+	used := []msg.Capability{send}
 	if operation.method == "sendMediaGroup" {
-		names = append(names, "message.album")
+		used = append(used, usedCapability("message.album"))
 	}
 	if operation.method == "sendVoice" {
-		names = append(names, "message.voice")
+		used = append(used, usedCapability("message.voice"))
 	}
 	if operation.params["reply_parameters"] != nil {
-		names = append(names, "message.reference")
+		used = append(used, usedCapability("message.reference"))
 	}
 	if operation.params["reply_markup"] != nil {
-		names = append(names, "message.buttons")
+		used = append(used, usedCapability(buttonsCapability))
 	}
-
-	// 2. 只追加平台已声明且本次回执尚未记录的能力，保持首次使用顺序。
-	for _, name := range names {
-		found := false
-		for _, used := range result.CapabilitiesUsed {
-			if used.Name == name {
-				found = true
-				break
-			}
-		}
-		if found {
-			continue
-		}
-		for _, declared := range i.Capabilities() {
-			if declared.Name == name {
-				result.CapabilitiesUsed = append(result.CapabilitiesUsed, declared)
-				break
-			}
-		}
-	}
+	return used
 }

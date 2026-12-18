@@ -55,9 +55,8 @@ func New(metadata component.Metadata) *telegramAdapter {
 // Registry 以实例方法集声明标准格式，绑定动作、事件、权限与只读组合检查。
 // 每次返回独立注册表，固定资源解码错误在建立 Session 前以 panic 报告。
 func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
-	// 1. 从平台资源取得组合与能力，标准发送资格由实例方法集推导。
+	// 1. 登记组合规则和格式策略，SDK 结合实例方法推导能力。
 	r := adapter.NewRegistry[*instance](AdapterID, a.metadata).
-		WithCapabilities(platformCapabilities()...).
 		WithCombinations(combinationRules()...).
 		WithCheck((*instance).CheckMessage).
 		Actions(actionBindings()...).
@@ -221,9 +220,6 @@ type instance struct {
 
 // Account 返回 getMe 验证过的机器人身份。
 func (i *instance) Account() adapter.Account { return i.account }
-
-// Capabilities 返回平台显式能力表；Registry 另从标准方法推导能力。
-func (*instance) Capabilities() []msg.Capability { return platformCapabilities() }
 
 // Stop 取消在途请求，等待全部接收回调退出后返回。
 func (i *instance) Stop(_ context.Context) error {

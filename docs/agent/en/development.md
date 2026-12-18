@@ -65,7 +65,7 @@ For documentation and GitHub metadata, check the changed links, YAML and scripts
 
 ## Outbound descriptions and read-only checks
 
-`internal/telegram/declarations/` holds platform capabilities (`capabilities.json`), standard format additions (`formats.json`), and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
+`internal/telegram/declarations/` holds standard format additions (`formats.json`) and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
 
 `Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `maxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
 
