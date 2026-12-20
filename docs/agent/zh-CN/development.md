@@ -65,7 +65,7 @@ alonabot check .
 
 ## 出站描述与只读预检
 
-`internal/telegram/declarations/` 保存平台能力（`capabilities.json`）、标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
+`internal/telegram/declarations/` 保存标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
 
 `Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `maxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
 
