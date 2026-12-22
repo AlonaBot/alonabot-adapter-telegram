@@ -86,7 +86,7 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 - `action/`, `event/`, and `perm/` hold public declarations. Actions and outbound rendering share `internal/telegramtext/`. These packages stay independent of the five layers.
 - `integration/` exercises the public entry against `telegramtest/`. Tests requiring private state live alongside the implementation. Production code never imports the mock.
 
-[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
+[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
 
 ## Inbound boundary
 

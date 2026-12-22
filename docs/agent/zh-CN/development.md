@@ -86,7 +86,7 @@ alonabot check .
 - `action/`、`event/`、`perm/` 提供公开声明，`internal/telegramtext/` 供动作和出站共用。它们均不依赖五层实现。
 - `integration/` 通过公开入口和 `telegramtest/` 模拟端验证主路径。需要访问私有状态的测试随实现放置，生产代码不导入模拟端。
 
-[Core 源码开发](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/development/README.md) · [组件开发文档](https://alonabot.github.io/docs/tutorial/project)
+[Core 源码开发](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/development/README.md) · [组件开发文档](https://alonabot.github.io/docs/tutorial/project)
 
 ## 入站边界
 
