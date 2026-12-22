@@ -50,22 +50,28 @@ func New(metadata component.Metadata) *telegramAdapter {
 }
 
 // Registry 以实例方法集声明标准格式，绑定动作、事件、权限与只读组合检查。
-// 每次返回独立注册表，固定资源解码错误在建立 Session 前以 panic 报告。
+// 每次返回独立注册表。
 func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
-	// 1. 登记组合规则和格式策略，SDK 结合实例方法推导能力。
+	// 1. 登记组合规则和格式策略，SDK 结合实例方法推导能力；未登记的标准格式即不支持。
+	text := adapter.FormatPolicy{TextLimit: &msg.TextLimit{Max: outbound.MaxTextUTF16, Unit: msg.TextUTF16CodeUnits}}
+	media := adapter.FormatPolicy{Sources: []msg.MediaSourceName{
+		msg.SourceHTTPSURL, msg.SourceMediaRef, msg.SourceIncoming, msg.SourceInlineBase64,
+	}}
 	r := adapter.NewRegistry[*instance](AdapterID, a.metadata).
 		WithCombinations(outbound.CombinationRules()...).
 		WithCheck((*instance).CheckMessage).
 		Actions(actionBindings()...).
 		Events(event.ForumTopicCreated, event.ForumTopicEdited, event.ForumTopicClosed, event.ForumTopicReopened,
-			event.MessagePinned, event.ChatTitleChanged, event.ChatMigrated)
-	for _, format := range outbound.MessageFormats() {
-		if format.Status == msg.SupportSupported {
-			r.Support(msg.FormatKey{Name: format.Name, Version: format.Version}, adapter.FormatPolicy{
-				Sources: format.Sources, TextLimit: format.TextLimit, ButtonLabelLimit: format.ButtonLabelLimit,
-			})
-		}
-	}
+			event.MessagePinned, event.ChatTitleChanged, event.ChatMigrated).
+		Support(msg.StandardText.Key(), text).
+		Support(msg.StandardMarkdown.Key(), text).
+		Support(msg.StandardMention.Key(), adapter.FormatPolicy{}).
+		Support(msg.StandardQuote.Key(), adapter.FormatPolicy{}).
+		Support(msg.StandardButtons.Key(), adapter.FormatPolicy{}).
+		Support(msg.StandardImage.Key(), media).
+		Support(msg.StandardVideo.Key(), media).
+		Support(msg.StandardVoice.Key(), media).
+		Support(msg.StandardFile.Key(), media)
 
 	// 2. 保留平台权限的隐含关系与已有翻译键。
 	admin := permission.Platform(perm.ChatAdmin).Implies(permission.ChatAdmin).LabelKey("permission.chat_admin")
