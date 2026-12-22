@@ -65,7 +65,7 @@ For documentation and GitHub metadata, check the changed links, YAML and scripts
 
 ## Outbound descriptions and read-only checks
 
-`internal/outbound/declarations/` holds standard format additions (`formats.json`) and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
+`Registry()` in `internal/instance/telegram.go` registers the supported standard formats. `internal/outbound/combinations.go` holds combination rules and examples. Callers only query these rules; `internal/outbound/plan.go` enforces them, so change both together.
 
 `Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `outbound.MaxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
 

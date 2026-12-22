@@ -51,7 +51,7 @@
 - 「测试提交规则」中 `contracts/wirespec_test.go`、`sdk/` 与 `internal/core/supervisor/` 的条目只约束 Core。本仓提交的测试：`integration/` 的 `*_test.go`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
 - 可调参数、协议与 SDK 接口由 Core 定义，本仓只使用，不另起别名或常量副本。
 - 公开入口是 `telegram.go`，实现位于 `internal/`，保留公共导入路径。`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
-- 格式补充、组合规则和平台扩展的静态说明与例子放在 `internal/outbound/declarations/` 的多行 JSON 中，经 `go:embed` 和 `encoding/json` 每次装配为独立数据。例子使用结构化 JSON，协议要求的字符串载荷保持原样；损坏的固定资源以包含资源路径和原始错误的 panic 显式失败。Go 保留载荷类型绑定、动态数值与行为校验，标准格式的 Schema 和例子继续取自 SDK `StandardFormats()`。文本、caption、相册限额及其说明从已有 Go 常量填入；资源修改触发 Go 与组件检查。
+- 支持的标准格式、媒体来源与文本限额在 `internal/instance/telegram.go` 的 `Registry()` 登记；组合规则的说明与例子写在 `internal/outbound/combinations.go`。标准格式的 Schema 和例子取自 SDK，相册、caption 与文本限额引用行为代码使用的同一常量，不在说明里另写数字。
 - 检查命令以[开发指南](development.md)为准。
 
 ### 职责与依赖边界
