@@ -75,7 +75,7 @@ API 请求与文件下载共用实例代理。启动前需清除该机器人的�
 | 贴纸 | 静态贴纸接收为图片；动画与视频贴纸保留在原始平台载荷中；专用贴纸发送暂不支持 |
 | 转发消息段 | 暂不支持 |
 
-SDK 根据实例方法和格式策略推导能力。详见[消息格式声明](internal/telegram/declarations/formats.json)与[组合规则](internal/telegram/declarations/combinations.json)。实际可用操作取决于机器人在 Telegram 中的权限。
+SDK 根据实例方法和格式策略推导能力。详见[消息格式声明](internal/outbound/declarations/formats.json)与[组合规则](internal/outbound/declarations/combinations.json)。实际可用操作取决于机器人在 Telegram 中的权限。
 
 ## 开发
 

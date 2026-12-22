@@ -78,7 +78,7 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 })
 ```
 
-One polling update produces a single ordered event batch; an update with no events advances only the cursor. Member service messages only advance the polling cursor; member events come from `chat_member`/`my_chat_member`. Group migration emits an event only in the new supergroup. Other official service fields are enumerated and filtered in `internal/telegram/service.go`. Ordinary messages such as locations and polls retain an empty Chain and their raw payload.
+One polling update produces a single ordered event batch; an update with no events advances only the cursor. Member service messages only advance the polling cursor; member events come from `chat_member`/`my_chat_member`. Group migration emits an event only in the new supergroup. Other official service fields are enumerated and filtered in `internal/inbound/service.go`. Ordinary messages such as locations and polls retain an empty Chain and their raw payload.
 
 ## Command menus
 

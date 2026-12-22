@@ -74,7 +74,7 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 })
 ```
 
-轮询一次平台更新只提交一个事件批次，按平台生成顺序入队；没有事件时单独推进游标。成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/telegram/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
+轮询一次平台更新只提交一个事件批次，按平台生成顺序入队；没有事件时单独推进游标。成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/inbound/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
 
 ## 命令菜单
 

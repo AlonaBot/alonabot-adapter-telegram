@@ -65,27 +65,31 @@ alonabot check .
 
 ## 出站描述与只读预检
 
-`internal/telegram/declarations/` 保存标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
+`internal/outbound/declarations/` 保存标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
 
-`Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `maxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
+`Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `outbound.MaxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
 
-泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendChain` 保留整链编排和物理回执，类型化单段方法共用同一发送入口；本仓当前没有出站消息扩展声明。适配器用 `registrar.HTTP(method, path).Handle(handler)` 登记账号检查路由及 `web.PageInstanceConfig` 页面，页面元数据在 `Handle` 前设置。路由绑定同一适配器的实例集合，并要求 Core 管理会话认证。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
+泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendPlan` 规划物理操作，`Send` 执行计划并汇总回执；本仓当前没有出站消息扩展声明。适配器用 `registrar.HTTP(method, path).Handle(handler)` 登记账号检查路由及 `web.PageInstanceConfig` 页面，页面元数据在 `Handle` 前设置。路由绑定同一适配器的实例集合，并要求 Core 管理会话认证。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
 
-实例通过 `Registry.WithCheck` 登记只读检查。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `SendChain` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在正式发送前将通用 Markdown 转为文本实体。SDK 传给组合预检的原始 Markdown 和临时草稿复用 Core 的渲染器，出站文本和草稿共用 Telegram 实体映射。
+实例通过 `Registry.WithCheck` 登记只读检查。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `SendPlan` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在正式发送前将通用 Markdown 转为文本实体。SDK 传给组合预检的原始 Markdown 和临时草稿复用 Core 的渲染器，出站文本和草稿共用 Telegram 实体映射。
 
 本地跨仓联编把专用 `go.work` 放在已忽略的 `tmp/`，每条命令显式设置绝对 `GOWORK`，指向本仓及对应 Core checkout。工作区文件和本地路径留在本机，远端验证使用 `go.mod` 固定的精确 SDK。此版本需要支持组件协议 3.0 的 Core，双语发行说明位于 `changelog/0.5.0/`。
 
-## 源码导航
+## 目录结构
 
-- `telegram.go`: 公开构造入口
-- `internal/telegram/`: 组件实现
-- `plugin.yaml`: 组件身份与打包声明
-- `action/`、`event/`、`perm/`、`telegramtest/`：类型化平台 API、权限与本地 Bot API 模拟端
+- `telegram.go` 提供公开入口 `New()`，`cmd/alonabot-adapter-telegram/` 启动独立程序，`plugin.yaml` 声明组件身份与打包信息。
+- `internal/instance/` 管理注册、账号页、启停、长轮询、游标、动作和权限缓存，可调用其余四层。
+- `internal/inbound/` 将更新和按钮回调转换为事件，五层中只依赖 `protocol`。
+- `internal/outbound/` 解析目标、预检和渲染消息、执行发送与编辑删除并生成回执，可依赖 `client` 和 `protocol`。会话类型由实例提供。
+- `internal/client/` 处理请求、鉴权、脱敏和文件传输，五层中只依赖 `protocol`。
+- `internal/protocol/` 定义平台结构与编解码，独立于其他内部包。它和 `inbound` 都不访问网络。
+- `action/`、`event/`、`perm/` 提供公开声明，`internal/telegramtext/` 供动作和出站共用。它们均不依赖五层实现。
+- `integration/` 通过公开入口和 `telegramtest/` 模拟端验证主路径。需要访问私有状态的测试随实现放置，生产代码不导入模拟端。
 
 [Core 源码开发](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/development/README.md) · [组件开发文档](https://alonabot.github.io/docs/tutorial/project)
 
 ## 入站边界
 
-`protocol` 声明 Telegram 字段与共享常量；`inbound` 归一化消息、媒体、成员和回应。需要网络或宿主状态的按钮确认、权限查询、游标提交由实例编排。运行 `go test -race ./internal/telegram -run TestMalformedUpdateDoesNotBlockFollowingMessage` 验证无效上报推进游标但不污染后续交付。
+`protocol` 声明 Telegram 字段与共享常量；`inbound` 归一化消息、媒体、成员和回应。需要网络或宿主状态的按钮确认、权限查询、游标提交由实例编排。运行 `go test -race ./integration -run TestMalformedUpdateDoesNotBlockFollowingMessage` 验证无效上报推进游标但不污染后续交付。
 
 运行 `./scripts/check-deps.sh` 检查直接导入的依赖边界。

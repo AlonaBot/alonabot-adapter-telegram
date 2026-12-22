@@ -75,10 +75,10 @@ jobs:
           fi
           while IFS= read -r -d '' path; do
             case "$path" in
-              *.go|go.mod|go.sum|internal/telegram/declarations/*.json|.golangci.yml|.github/workflows/ci.yml) has_go=true ;;
+              *.go|go.mod|go.sum|scripts/check-deps.sh|internal/outbound/declarations/*.json|.golangci.yml|.github/workflows/ci.yml) has_go=true ;;
             esac
             case "$path" in
-              plugin.yaml|*schema*.json|internal/telegram/declarations/*.json|i18n/*|changelog/*|CHANGELOG*|*.go|go.mod|go.sum|.golangci.yml|scripts/*|.github/workflows/*) has_component=true ;;
+              plugin.yaml|*schema*.json|internal/outbound/declarations/*.json|i18n/*|changelog/*|CHANGELOG*|*.go|go.mod|go.sum|.golangci.yml|scripts/*|.github/workflows/*) has_component=true ;;
             esac
           done < "$RUNNER_TEMP/changed-files"
           {
@@ -113,6 +113,9 @@ jobs:
             printf '%s\n' "$unformatted"
             exit 1
           fi
+      - name: 检查 Go 导入边界
+        if: needs.repository.outputs.has_go == 'true'
+        run: ./scripts/check-deps.sh
       - name: 检查注释格式
         if: needs.repository.outputs.has_go == 'true'
         run: go run github.com/AlonaBot/AlonaBot/scripts/commentcheck@v0.6.0-dev.0.0.20261208002831-7576aec7ce8d .

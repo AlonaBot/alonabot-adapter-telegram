@@ -65,27 +65,31 @@ For documentation and GitHub metadata, check the changed links, YAML and scripts
 
 ## Outbound descriptions and read-only checks
 
-`internal/telegram/declarations/` holds standard format additions (`formats.json`) and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
+`internal/outbound/declarations/` holds standard format additions (`formats.json`) and combination rules with structured examples (`combinations.json`). Edit the multiline JSON directly. `go:embed` compiles these files into the component; changing a resource alone triggers Go and component checks.
 
-`Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `maxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
+`Registry()` derives standard formats from typed instance senders. `formats.json` supplies source policies, while text limits come from `outbound.MaxTextUTF16`; the SDK owns base schemas, examples, and standard descriptions. Platform text grouping, media captions, GIFs, filenames, replies, and keyboard rules are described in `combinations.json`. Assembly fills `{max_caption_utf16}` and `{max_album_media}` from existing Go constants. Each call decodes resources into an independent registry. Malformed resources panic before registration with their path and original JSON error.
 
-The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendChain` preserves whole-chain planning and physical receipts, and typed single-segment senders share that implementation. This repository currently declares no outbound message extensions. The adapter registers its account check and `web.PageInstanceConfig` page with `registrar.HTTP(method, path).Handle(handler)`, setting page metadata before `Handle`. The routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
+The generic `adapter.Registry[*Instance]` freezes formats, capabilities, actions, events, and permissions. `SendPlan` plans physical operations. `Send` executes the plan and collects receipts. This repository currently declares no outbound message extensions. The adapter registers its account check and `web.PageInstanceConfig` page with `registrar.HTTP(method, path).Handle(handler)`, setting page metadata before `Handle`. The routes bind to the same adapter instance collection and require Core management-session authentication. Keep new regressions in ignored `*_local_test.go` files and run formal gates with `GOWORK=off` and the SDK pinned in `go.mod`.
 
-Instances register read-only checking through `Registry.WithCheck`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `SendChain`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts CommonMark to text entities before sending. The original Markdown passed to combination checks and temporary drafts use the same Core renderer. Outbound text and drafts share the Telegram entity mapping.
+Instances register read-only checking through `Registry.WithCheck`. `planTopology` in `plan.go` owns target, quote, keyboard placement, and consecutive media grouping, shared by `CheckMessage` and `SendPlan`. Text, caption, source, and label validation is also shared. Checking reads the original Core-authorized `MediaRef`/`Incoming` with trusted MIME, accepts unsigned choice buttons, and avoids upload and final button rendering. Core converts CommonMark to text entities before sending. The original Markdown passed to combination checks and temporary drafts use the same Core renderer. Outbound text and drafts share the Telegram entity mapping.
 
 For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp/` and explicitly set an absolute `GOWORK` for every command, selecting this repository and the corresponding Core checkout. Workspace files and local paths stay local; remote validation uses the exact SDK pinned in `go.mod`. This version requires the matching Core with component protocol 3.0. Bilingual release notes are in `changelog/0.5.0/`.
 
-## Source map
+## Directory layout
 
-- `telegram.go`: public construction entry
-- `internal/telegram/`: component implementation
-- `plugin.yaml`: component identity and packaging
-- `action/`, `event/`, `perm/`, `telegramtest/`: typed platform API, permissions, and local Bot API simulator
+- `telegram.go` exposes `New()`, `cmd/alonabot-adapter-telegram/` starts the standalone program, and `plugin.yaml` declares component identity and packaging.
+- `internal/instance/` owns registration, the account page, lifecycle, polling, cursors, actions, and permission caches. It can use all four other layers.
+- `internal/inbound/` converts updates and button callbacks to events. Its only dependency among the five layers is `protocol`.
+- `internal/outbound/` resolves targets, checks and renders messages, sends, edits, deletes, and produces receipts. It can use `client` and `protocol`. The instance supplies chat type lookups.
+- `internal/client/` handles requests, authentication, redaction, and file transfers. Its only dependency among the five layers is `protocol`.
+- `internal/protocol/` defines platform structures and codecs independently of other internal packages. Both `protocol` and `inbound` stay offline.
+- `action/`, `event/`, and `perm/` hold public declarations. Actions and outbound rendering share `internal/telegramtext/`. These packages stay independent of the five layers.
+- `integration/` exercises the public entry against `telegramtest/`. Tests requiring private state live alongside the implementation. Production code never imports the mock.
 
 [Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
 
 ## Inbound boundary
 
-`protocol` declares Telegram fields and shared names. `inbound` normalizes messages, media, membership, and reactions. Callback acknowledgement, permission lookups, and cursor commits remain in instance orchestration. Run `go test -race ./internal/telegram -run TestMalformedUpdateDoesNotBlockFollowingMessage` to verify that malformed updates advance the cursor without affecting delivery of the next event.
+`protocol` declares Telegram fields and shared names. `inbound` normalizes messages, media, membership, and reactions. Callback acknowledgement, permission lookups, and cursor commits remain in instance orchestration. Run `go test -race ./integration -run TestMalformedUpdateDoesNotBlockFollowingMessage` to verify that malformed updates advance the cursor without affecting delivery of the next event.
 
 Run `./scripts/check-deps.sh` to verify the direct import boundary.
