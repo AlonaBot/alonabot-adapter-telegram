@@ -75,7 +75,7 @@ See [usage and configuration](docs/guide/en/usage.md) for media details, menu sc
 | Stickers | Static stickers arrive as images; animated and video stickers remain in the raw platform payload; dedicated sticker sending is not yet supported |
 | Forward segments | Not yet supported |
 
-The SDK derives capabilities from instance methods and format policies. See the [message formats](internal/outbound/declarations/formats.json) and [combination rules](internal/outbound/declarations/combinations.json). Available operations depend on the bot's Telegram permissions.
+The SDK derives capabilities from instance methods and format policies. See the [message formats](internal/instance/telegram.go) and [combination rules](internal/outbound/combinations.go). Available operations depend on the bot's Telegram permissions.
 
 ## Development
 
