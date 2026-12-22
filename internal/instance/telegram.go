@@ -239,6 +239,7 @@ func (i *instance) Stop(_ context.Context) error {
 // receive 按持久游标逐条交付更新；停止或致命错误结束循环，其余失败沿用现行退避。
 func (i *instance) receive(ctx context.Context, saved cursor) {
 	backoff := initialReceiveBackoff
+	timeout := pollTimeoutSeconds
 	for ctx.Err() == nil {
 		// 1. 拉取一批 update，不在拉取时提前推进游标。
 		var batch []json.RawMessage
@@ -246,7 +247,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 			Offset  int64    `json:"offset,omitempty"`
 			Timeout int      `json:"timeout"`
 			Allowed []string `json:"allowed_updates"`
-		}{saved.Offset, pollTimeoutSeconds, allowedUpdates}, &batch)
+		}{saved.Offset, timeout, allowedUpdates}, &batch)
 		if ctx.Err() != nil {
 			return
 		}
@@ -268,7 +269,12 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 				}
 				return
 			}
+			i.reportConnection(ctx, errcode.Unavailable.New(i.client.SafeError(err).Error()))
+			timeout = 0 // 恢复后立即返回，不必等满一次长轮询才能确认。
 		} else {
+			i.reportConnection(ctx, nil)
+			timeout = pollTimeoutSeconds
+
 			// 3. 逐条解析和交付，等待 Core 确认后再处理下一条。
 			for _, raw := range batch {
 				if ctx.Err() != nil {
@@ -329,6 +335,13 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 			}
 			saved = next
 		}
+	}
+}
+
+// reportConnection 向 Core 报告平台连接中断的原因，nil 表示已恢复。
+func (i *instance) reportConnection(ctx context.Context, safe *errcode.Error) {
+	if err := i.core.ReportConnection(ctx, safe); err != nil && ctx.Err() == nil {
+		slog.Warn("Telegram could not report its connection state: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.SafeError(err))
 	}
 }
 
