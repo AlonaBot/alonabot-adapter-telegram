@@ -184,11 +184,11 @@ func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 	return i, nil
 }
 
-// startError 保留账号验证错误的完整文本，并将未授权响应映射为权限错误。
+// startError 保留账号验证错误的完整文本。平台明确拒绝时返回权限错误，其余情况由 Core 等待平台恢复后重试。
 func startError(err error) error {
 	code := errcode.Unavailable
 	var api *client.APIError
-	if errors.As(err, &api) && api.Status == http.StatusUnauthorized {
+	if errors.As(err, &api) && api.Status < http.StatusInternalServerError && api.Status != http.StatusTooManyRequests {
 		code = errcode.PermissionDenied
 	}
 	return &sdk.Error{Code: code, Message: err.Error()}
