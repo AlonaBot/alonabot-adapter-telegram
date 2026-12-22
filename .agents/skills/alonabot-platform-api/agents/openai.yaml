@@ -1,0 +1,5 @@
+# 本文件提供技能选择界面的名称、简述及入口提示。
+interface:
+  display_name: "Telegram Bot API 接口维护"
+  short_description: "按 Telegram 接口定位官方文档与适配器源码，核对平台限制和已知差异。"
+  default_prompt: "使用 $alonabot-platform-api 完成本次任务。"

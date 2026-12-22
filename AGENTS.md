@@ -28,6 +28,7 @@
 | 任务 | 先读 | 完成前检查 |
 | --- | --- | --- |
 | 实现、诊断或重构代码 | [开发技能](.agents/skills/alonabot-develop/SKILL.md)、[编码规范](docs/agent/zh-CN/standards.md)、[开发指南](docs/agent/zh-CN/development.md) | 入口、调用者与必要相邻修改完整 |
+| 修改或排查 Telegram Bot API 相关代码 | [平台接口技能](.agents/skills/alonabot-platform-api/SKILL.md) | 字段与限制对照官方文档，模拟端同步，写明未经真实账号验证的部分 |
 | 新增或修改代码注释 | [注释技能](.agents/skills/alonabot-code-commenting/SKILL.md) | 包文档、文档注释、字段与 step 注释符合现状 |
 | 选择测试或记录验证 | [测试技能](.agents/skills/alonabot-test/SKILL.md)、[开发指南](docs/agent/zh-CN/development.md) | 只提交覆盖真实入口的集成测试；本地测试写在 `*_local_test.go` |
 | 审查分支、commit 或 PR | [审查技能](.agents/skills/alonabot-review/SKILL.md) | 行为与规范两轴，问题有位置、影响和修复方案 |
