@@ -6,20 +6,70 @@ This version requires the matching Core with component protocol 3.0. After insta
 
 ## Instance configuration
 
-Set `token` to send and receive messages through long polling. `api_base_url` defaults to the public Telegram service. While updates cannot be fetched, the account shows **Reconnecting** with the reason, then returns to **Online**.
+Set `token` to send and receive messages through long polling. The default service is Telegram’s official Bot API. While updates cannot be fetched, the account shows **Reconnecting** with the reason, then returns to **Online**.
 When adding an account in WebUI, **Account settings** verifies the Bot Token and shows the bot's name and username before you save.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `token` | required | Bot token, stored as a secret |
-| `api_base_url` | `https://api.telegram.org` | API root; the adapter appends `/bot<TOKEN>/<method>` |
-| `file_base_url` | empty | Separate file root, with `/file/bot<TOKEN>/<file_path>` appended; uses `api_base_url` when empty |
+| `api_mode` | `official` | `official` always uses Telegram’s service. Select `self_hosted` for your own server. |
+| `api_base_url` | empty | Required API root for self-hosting. The adapter appends `/bot<TOKEN>/<method>`. |
+| `file_base_url` | `""` | Optional for self-hosting. Set for HTTP downloads of all files. Leave empty to read absolute paths from shared storage. |
 | `proxy_mode` | `none` | `none` for direct access, `core` for the Core proxy environment, `custom` for an instance proxy |
 | `proxy` | empty | HTTP, HTTPS, or SOCKS5 proxy URL for `custom` mode |
 | `auto_sync_commands` | `true` | Let Core maintain per-chat command menus |
 | `clear_commands_on_disable` | `true` | Clear managed menus when switching from automatic to manual mode |
 
-API calls and file downloads share the instance proxy. Both API and file roots support path prefixes.
+API calls and HTTP file downloads share the instance proxy. Both API and file roots support path prefixes.
+
+### Using a self-hosted Bot API server
+
+The official service accepts uploads up to 50 MB (10 MB for photos) and downloads up to 20 MB. For larger files, run your own [Telegram Bot API Server](https://github.com/tdlib/telegram-bot-api#usage). With `--local`, uploads can reach 2000 MB and downloads have no size limit. Core and each plugin still enforce their own media size limits.
+
+1. [Obtain `api_id` and `api_hash`](https://core.telegram.org/api/obtaining_api_id) from my.telegram.org and put them in a `.env` file next to the compose file:
+
+   ```dotenv
+   TELEGRAM_API_ID=<api_id>
+   TELEGRAM_API_HASH=<api_hash>
+   ```
+
+2. Telegram publishes source code only, so this example uses the community-maintained [aiogram/telegram-bot-api](https://github.com/aiogram/telegram-bot-api) image. If you already have a compose file for AlonaBot, merge in `group_add`, both `telegram-bot-api-data` entries, and the `telegram-bot-api` service. Then run `docker compose up -d`.
+
+   ```yaml
+   services:
+     alonabot:
+       image: ghcr.io/alonabot/alonabot:latest
+       init: true
+       group_add: ["101"]
+       volumes:
+         - alonabot-data:/data
+         - telegram-bot-api-data:/var/lib/telegram-bot-api:ro
+       ports:
+         - "127.0.0.1:7650:7650"
+
+     telegram-bot-api:
+       image: aiogram/telegram-bot-api:10.5
+       restart: unless-stopped
+       environment:
+         TELEGRAM_API_ID: ${TELEGRAM_API_ID:?}
+         TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?}
+         TELEGRAM_LOCAL: "1"
+       volumes:
+         - telegram-bot-api-data:/var/lib/telegram-bot-api
+
+   volumes:
+     alonabot-data:
+     telegram-bot-api-data:
+   ```
+
+3. Stop the account and any other program using this token, then call [`logOut`](https://core.telegram.org/bots/api#logout) once on the official service. You cannot log back in to the official service for 10 minutes.
+4. In account settings, select **Self-hosted service**, set `api_base_url` to `http://telegram-bot-api:8081`, leave `file_base_url` empty, verify the token and save.
+
+With `--local`, `getFile` returns an absolute path on the server, so both containers must mount the same volume at the same path. The image stores files under group 101, and `group_add` gives AlonaBot read access. The server speaks plain HTTP and request URLs contain the token. The example publishes no port for it; do not expose it to the internet.
+
+If you cannot share the directory, set `file_base_url` to an HTTP service that serves `/file/bot<TOKEN>/<file_path>`. Relative paths always use HTTP and fall back to `api_base_url` when `file_base_url` is empty.
+
+After upgrading, accounts that already had custom URLs must select **Self-hosted service** again. The default `official` mode ignores both custom URLs.
 
 ### No messages arrive in groups
 
@@ -35,6 +85,8 @@ To chat by mention in groups or let plugins handle ordinary messages, do one of 
 Images, videos, files, and voice accept `https_url`, `inline_base64`, `media_ref`, and `incoming`. Core prepares authorized references for the adapter as platform files or read tokens. Referenced uploads read Core media chunks directly into multipart requests; cancellation and read errors remain in send receipts. Voice is sent separately. Image references with trusted MIME `image/gif`, and inline images starting with `GIF8`, are sent as animations. Both break continuous albums, use a `.gif` upload name and MIME `image/gif`. Other uploads retain their source MIME and filename; unknown MIME uses `application/octet-stream`. HTTPS image URLs pass directly to Telegram.
 
 ### Rich message formats and combinations
+
+Text and media captions support bold, links, `blockquote`, `expandable_blockquote` and other text formatting. For photos, GIFs, videos, voice messages and files, `CaptionEntities` uses UTF-16 offsets and lengths relative to each `Caption`. Albums preserve formatting per item. Videos set `supports_streaming=true` both individually and in albums.
 
 Outbound descriptions declare `text`, `markdown`, `image`, `video`, `voice`, `file`, `mention`, `quote`, and `buttons` supported; `forward` is `unsupported`. Merged adjacent text and mentions allow up to 4096 UTF-16 code units; media captions allow 1024. Button labels must be nonempty and are preserved in full; no label length limit is declared. Sending validates the separate 64-byte callback token limit.
 

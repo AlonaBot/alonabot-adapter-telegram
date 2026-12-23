@@ -159,16 +159,15 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	// 2. 按组渲染平台参数和上传描述，取件留给 Send。
 	for _, group := range topology.groups {
 		start, end := group.start, group.end
-		operation := sendOperation{params: make(map[string]any)}
-		switch {
-		case isText(content[start]):
+		var operation sendOperation
+		if isText(content[start]) {
 			rendered, err := renderText(content[start:end])
 			if err != nil {
 				return nil, err
 			}
 			operation.method = "sendMessage"
 			operation.params = rendered
-		case isAlbum(content[start]):
+		} else {
 			var media []map[string]any
 			for index := start; index < end; index++ {
 				rendered, upload, err := renderMedia(content[index], indexes[index])
@@ -182,41 +181,21 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 			}
 			if len(media) > 1 {
 				operation.method = "sendMediaGroup"
-				operation.params["media"] = media
+				operation.params = map[string]any{"media": media}
 			} else {
-				kind := media[0]["type"].(string)
-				if kind == "photo" {
-					operation.method = "sendPhoto"
-				} else {
-					operation.method = "sendVideo"
-				}
-				operation.params[kind] = media[0]["media"]
-				if caption, ok := media[0]["caption"]; ok {
-					operation.params["caption"] = caption
-				}
-				if duration, ok := media[0]["duration"]; ok {
-					operation.params["duration"] = duration
-				}
+				params := media[0]
+				kind := params["type"].(string)
+				operation.method = map[string]string{
+					"photo": "sendPhoto", "video": "sendVideo", "document": "sendDocument",
+					"voice": "sendVoice", "animation": "sendAnimation",
+				}[kind]
+
+				// 单发按媒体类型命名文件字段，其余参数沿用相册项。
+				params[kind] = params["media"]
+				delete(params, "type")
+				delete(params, "media")
+				operation.params = params
 			}
-		case isFile(content[start]) || isStandaloneMedia(content[start]):
-			rendered, upload, err := renderMedia(content[start], indexes[start])
-			if err != nil {
-				return nil, err
-			}
-			kind := rendered["type"].(string)
-			operation.method = map[string]string{"document": "sendDocument", "voice": "sendVoice", "animation": "sendAnimation"}[kind]
-			operation.params[kind] = rendered["media"]
-			if caption, ok := rendered["caption"]; ok {
-				operation.params["caption"] = caption
-			}
-			if duration, ok := rendered["duration"]; ok {
-				operation.params["duration"] = duration
-			}
-			if upload != nil {
-				operation.uploads = append(operation.uploads, *upload)
-			}
-		default:
-			return nil, InvalidPlan("missing message segment payload")
 		}
 		for key, value := range common {
 			operation.params[key] = value
@@ -265,4 +244,3 @@ func isAlbum(s msg.Segment) bool {
 	}
 	return false
 }
-func isFile(s msg.Segment) bool { _, ok := s.(msg.FileSegment); return ok }

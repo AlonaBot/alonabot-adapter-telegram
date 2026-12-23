@@ -84,32 +84,16 @@ func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
 func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 	// 1. 在配置边界验证参数，错误只返回字段名。
 	var config struct {
-		Token                  string `json:"token"`
-		APIBaseURL             string `json:"api_base_url"`
-		FileBaseURL            string `json:"file_base_url"`
-		ProxyMode              string `json:"proxy_mode"`
-		Proxy                  string `json:"proxy"`
-		AutoSyncCommands       *bool  `json:"auto_sync_commands"`
-		ClearCommandsOnDisable *bool  `json:"clear_commands_on_disable"`
+		client.Config
+		AutoSyncCommands       *bool `json:"auto_sync_commands"`
+		ClearCommandsOnDisable *bool `json:"clear_commands_on_disable"`
 	}
 	if err := json.Unmarshal(ctx.ConfigJSON, &config); err != nil || config.Token == "" {
 		return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram configuration"}
 	}
-	if config.APIBaseURL == "" {
-		config.APIBaseURL = client.DefaultAPIBaseURL
-	}
-	if config.ProxyMode == "" {
-		config.ProxyMode = client.ProxyModeNone
-	}
-	bot, err := client.New(config.Token, config.APIBaseURL, config.ProxyMode, config.Proxy)
+	bot, err := client.New(config.Config)
 	if err != nil {
 		return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: err.Error()}
-	}
-	if config.FileBaseURL != "" {
-		if err := bot.SetFileBase(config.FileBaseURL, config.Token); err != nil {
-			bot.HTTP.CloseIdleConnections()
-			return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: err.Error()}
-		}
 	}
 
 	saved := cursor{RoundStartUnixMS: a.now().UnixMilli()}

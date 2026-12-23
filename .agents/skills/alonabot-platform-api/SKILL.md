@@ -36,7 +36,7 @@ description: 修改或排查 Telegram Bot API 的 getUpdates、话题、实体�
 - **菜单覆盖**。`commands.go` 按 scope 和 `language_code` 整份设置，传增量会覆盖原列表。删除后客户端可能显示更宽作用域的菜单，按表中匹配顺序排查。本仓只接受 `default`、`chat`、`chat_administrators`、`chat_member`，带话题的目标会被拒绝。
 - **管理员更新**。接收 `chat_member` 和 `message_reaction` 都要求机器人是管理员且 `allowedUpdates` 显式列出。漏订 `chat_member` 会错过成员变更触发的缓存失效。`permissions.go` 查询管理员失败时仍投递事件，缺少平台权限标记不足以判定成员身份。
 - **错误参数**。`ResponseParameters.retry_after` 单位为秒，轮询遇到 429 且值为正时据此等待。`client.go` 未解析 `migrate_to_chat_id`，调用方拿不到结构化的新群 ID。`service.go` 的 `ChatMigrated` 来自新群消息的 `migrate_from_chat_id`。
-- **自建下载**。迁移前按官方说明调用 `logOut`，否则更新投递可能中断。`--local` 可返回绝对路径，`client/media.go` 仍拼接 HTTP 地址并检查 `maxDownloadSize`，只改 `api_base_url` 或 `file_base_url` 可能下载失败。
+- **自建服务**。`api_mode` 为 `official` 时忽略两个自建地址。`--local` 返回绝对路径，`client/media.go` 在 `file_base_url` 为空时直接读共享目录，否则走 HTTP。`maxDownloadSize` 只约束官方服务。迁移前按官方说明调用 `logOut`，否则更新投递可能中断。
 
 ## 修改接口的步骤
 

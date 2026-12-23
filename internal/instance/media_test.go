@@ -52,7 +52,7 @@ func TestMediaDownloadRedaction(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, err := client.New(token, server.URL, client.ProxyModeNone, "")
+			client, err := client.New(client.Config{Token: token, APIMode: client.SelfHosted, APIBaseURL: server.URL})
 			if err != nil {
 				t.Fatal(err)
 			}

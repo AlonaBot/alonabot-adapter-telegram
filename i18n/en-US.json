@@ -9,6 +9,11 @@
     "account.use_token": "Use this Token",
     "account.context_failed": "Could not open account settings.",
     "account.verify_failed": "Could not verify the Bot Token.",
-    "account.submit_failed": "Could not apply the verified Token. Try again."
+    "account.submit_failed": "Could not apply the verified Token. Try again.",
+    "account.api_mode": "Bot API service",
+    "account.official": "Telegram official service",
+    "account.self_hosted": "Self-hosted service",
+    "account.api_base_url": "Bot API base URL (required)",
+    "account.file_base_url": "File service base URL (optional)"
   }
 }

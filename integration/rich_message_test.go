@@ -16,7 +16,7 @@ import (
 func TestRichMessageAlbumButtons(t *testing.T) {
 	// 1. 启动真实 Adapter，以本地 Bot API 模拟端记录平台请求。
 	server := telegramtest.NewServer(t, "rich-message-test")
-	config, err := json.Marshal(map[string]string{"token": "rich-message-test", "api_base_url": server.URL()})
+	config, err := json.Marshal(map[string]string{"token": "rich-message-test", "api_mode": "self_hosted", "api_base_url": server.URL()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,11 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 	chain := msg.Chain{
 		msg.Quote(msg.Ref("rich-instance:group:-123", "42")),
 		msg.ImageURL("https://example.com/first.jpg"),
-		msg.ImageURL("https://example.com/second.jpg"),
+		msg.VideoSegment{
+			Source:          msg.MediaSource{HTTPSURL: "https://example.com/second.mp4"},
+			Caption:         "📷 Details",
+			CaptionEntities: []msg.TextEntity{{Type: msg.EntityExpandableBlockquote, LengthUTF16: 10}, {Type: msg.EntityBold, OffsetUTF16: 3, LengthUTF16: 7}},
+		},
 		msg.Text("Choose an option"),
 		msg.Buttons([]msg.Button{{Label: "Continue", CoreToken: "issued-token"}}),
 	}
@@ -43,6 +47,15 @@ func TestRichMessageAlbumButtons(t *testing.T) {
 	requests := server.Requests()
 	if len(requests) != 2 || requests[0].Method != "sendMediaGroup" || requests[1].Method != "sendMessage" {
 		t.Fatalf("delivery order: %+v", requests)
+	}
+	album := requests[0].Params["media"].([]any)
+	photo, video := album[0].(map[string]any), album[1].(map[string]any)
+	wantEntities := []any{
+		map[string]any{"type": "expandable_blockquote", "offset": float64(0), "length": float64(10)},
+		map[string]any{"type": "bold", "offset": float64(3), "length": float64(7)},
+	}
+	if photo["caption_entities"] != nil || video["caption"] != "📷 Details" || video["supports_streaming"] != true || !reflect.DeepEqual(video["caption_entities"], wantEntities) {
+		t.Fatalf("album formatting: %+v", album)
 	}
 	if requests[0].Params["reply_markup"] != nil || requests[1].Params["reply_parameters"] != nil {
 		t.Fatalf("reply or keyboard repeated: %+v", requests)

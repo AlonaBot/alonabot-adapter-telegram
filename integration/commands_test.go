@@ -105,7 +105,7 @@ func TestCommandMenu(t *testing.T) {
 func TestManualCommandConfig(t *testing.T) {
 	server := telegramtest.NewServer(t, "local-secret-token")
 	request := startRequest(t, server)
-	config := map[string]any{"token": "local-secret-token", "api_base_url": server.URL(), "auto_sync_commands": false, "clear_commands_on_disable": false}
+	config := map[string]any{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": server.URL(), "auto_sync_commands": false, "clear_commands_on_disable": false}
 	raw, err := json.Marshal(config)
 	if err != nil {
 		t.Fatal(err)

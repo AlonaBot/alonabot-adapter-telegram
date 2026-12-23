@@ -266,6 +266,7 @@ func (n Normalizer) messageChain(received *protocol.Message) (msg.Chain, bool, e
 		text, entities = received.Caption, received.CaptionEntities
 	}
 	toMe := received.Chat.Type == protocol.ChatPrivate || (received.Reply != nil && received.Reply.From != nil && received.Reply.From.ID == n.BotID)
+	var captionEntities []msg.TextEntity
 	if text != nil {
 		segment := msg.TextSegment{Text: *text}
 		for _, entity := range entities {
@@ -284,11 +285,14 @@ func (n Normalizer) messageChain(received *protocol.Message) (msg.Chain, bool, e
 				segment.Entities = append(segment.Entities, *mapped)
 			}
 		}
+		if received.Text == nil {
+			captionEntities = segment.Entities
+		}
 		chain = msg.Chain{segment}
 	}
 
 	// 2. 媒体保留入站来源描述，交 Core 登记和授权，归一化期间不取件。
-	if media := mediaSegment(received); media != nil {
+	if media := mediaSegment(received, captionEntities); media != nil {
 		// caption 随媒体片段交付，避免同时形成重复的文本回复。
 		if received.Text == nil {
 			chain = nil
@@ -311,7 +315,12 @@ func entityText(text string, offset, length int) (string, error) {
 	return string(utf16.Decode(units[offset:end])), nil
 }
 
-var entityTypes = map[string]msg.EntityType{"bold": msg.EntityBold, "italic": msg.EntityItalic, "underline": msg.EntityUnderline, "strikethrough": msg.EntityStrikethrough, "spoiler": msg.EntitySpoiler, "code": msg.EntityCode, "pre": msg.EntityPre, "text_link": msg.EntityTextLink, "text_mention": msg.EntityTextMention}
+var entityTypes = map[string]msg.EntityType{
+	"blockquote": msg.EntityBlockquote, "expandable_blockquote": msg.EntityExpandableBlockquote,
+	"bold": msg.EntityBold, "italic": msg.EntityItalic, "underline": msg.EntityUnderline, "strikethrough": msg.EntityStrikethrough,
+	"spoiler": msg.EntitySpoiler, "code": msg.EntityCode, "pre": msg.EntityPre,
+	"text_link": msg.EntityTextLink, "text_mention": msg.EntityTextMention,
+}
 
 // mapEntity 将 SDK 支持的实体映射为文本标记；其他信息只保留原文。
 func mapEntity(entity protocol.Entity) *msg.TextEntity {

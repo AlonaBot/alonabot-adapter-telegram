@@ -54,7 +54,7 @@ func CombinationRules() []msg.CombinationRule {
 		{
 			Name:        "telegram.media_sources",
 			Formats:     []string{"image", "video", "voice", "file"},
-			Description: fmt.Sprintf("Caption limit: %d UTF-16 code units. Trusted image/gif references and GIF8 inline bytes are sent as standalone animations; HTTPS image URLs pass directly to Telegram. Filename must not contain a path.", maxCaptionUTF16),
+			Description: fmt.Sprintf("Caption limit: %d UTF-16 code units. Caption entities use UTF-16 offsets within each caption and support the same formatting as text, including blockquote and expandable_blockquote. Trusted image/gif references and GIF8 inline bytes are sent as standalone animations; HTTPS image URLs pass directly to Telegram. Filename must not contain a path.", maxCaptionUTF16),
 		},
 	}
 }

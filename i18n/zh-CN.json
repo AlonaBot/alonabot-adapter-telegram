@@ -12,6 +12,11 @@
     "account.use_token": "使用此 Token",
     "account.context_failed": "无法打开账号设置。",
     "account.verify_failed": "无法验证 Bot Token。",
-    "account.submit_failed": "无法应用已验证的 Token，请重试。"
+    "account.submit_failed": "无法应用已验证的 Token，请重试。",
+    "account.api_mode": "Bot API 服务",
+    "account.official": "Telegram 官方服务",
+    "account.self_hosted": "自建服务",
+    "account.api_base_url": "Bot API 根地址（必填）",
+    "account.file_base_url": "文件服务根地址（可选）"
   }
 }
