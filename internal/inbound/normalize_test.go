@@ -34,7 +34,7 @@ func TestIncomingMappings(t *testing.T) {
 		}
 		chain := e.Message.Chain
 		if test.want == nil {
-			if len(chain) != 0 {
+			if chain != nil {
 				t.Fatalf("unmapped sticker=%+v", chain)
 			}
 			continue

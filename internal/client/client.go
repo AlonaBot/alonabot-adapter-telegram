@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -201,7 +200,7 @@ func writeMultipart(ctx context.Context, writer *multipart.Writer, params map[st
 	}
 	for _, upload := range uploads {
 		header := make(textproto.MIMEHeader)
-		header.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": upload.Field, "filename": upload.Filename}))
+		header.Set("Content-Disposition", multipart.FileContentDisposition(upload.Field, upload.Filename))
 		contentType := upload.MIME
 		if contentType == "" {
 			contentType = "application/octet-stream"
