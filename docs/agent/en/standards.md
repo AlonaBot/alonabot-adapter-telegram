@@ -50,7 +50,7 @@ This repository is the Telegram Adapter; it talks to Core through the SDK. These
 - The Core-state-uses-GORM rule applies only to Core. Storage here goes through the SDK's managed SQLite or `sdk/kv`.
 - In the test submission rules, the `contracts/wirespec_test.go`, `sdk/` and `internal/core/supervisor/` items apply only to Core. Committed tests here: `*_test.go` under `integration/`, driving the real Adapter through its public entry against the `telegramtest/` mock.
 - Tuning parameters, protocol and SDK APIs are defined by Core; use them without aliases or copied constants.
-- The public entry is `telegram.go` and the implementation lives in `internal/`; keep public import paths. `action/`, `event/` and `perm/` hold the typed platform API, events and permissions; `telegramtest/` is the local Bot API mock.
+- The public entry is `telegram.go` and the implementation lives in `internal/`; keep public import paths. `action/`, `event/`, `message/` and `perm/` hold the typed platform API, events, message segments and permissions; `telegramtest/` is the local Bot API mock.
 - Register supported standard formats, media sources, and text limits in `Registry()` in `internal/instance/telegram.go`. Keep combination-rule descriptions and examples in `internal/outbound/combinations.go`. Standard format schemas and examples come from the SDK. Album, caption, and text limits use the same constants as the behavior code; do not repeat the numbers in descriptions.
 - Commands are defined in [development](development.md).
 

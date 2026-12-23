@@ -123,7 +123,7 @@ func TestAccountCheckRoute(t *testing.T) {
 		{validToken, http.StatusOK, `{"id":42,"username":"example_bot","first_name":"example_bot"}`},
 		{"rejected-token", http.StatusUnprocessableEntity, `{"error":"telegram API status 401: Unauthorized"}`},
 	} {
-		body, err := json.Marshal(map[string]string{"token": tc.token, "api_base_url": bot.URL()})
+		body, err := json.Marshal(map[string]string{"token": tc.token, "api_mode": "self_hosted", "api_base_url": bot.URL()})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -4,9 +4,26 @@
     "secret": true,
     "required": true
   },
+  "api_mode": {
+    "type": "string",
+    "options": [
+      "official",
+      "self_hosted"
+    ],
+    "default": "official"
+  },
   "api_base_url": {
     "type": "string",
-    "default": "https://api.telegram.org"
+    "condition": {
+      "api_mode": "self_hosted"
+    }
+  },
+  "file_base_url": {
+    "type": "string",
+    "default": "",
+    "condition": {
+      "api_mode": "self_hosted"
+    }
   },
   "proxy_mode": {
     "type": "string",
@@ -23,10 +40,6 @@
     "condition": {
       "proxy_mode": "custom"
     }
-  },
-  "file_base_url": {
-    "type": "string",
-    "default": ""
   },
   "auto_sync_commands": {
     "type": "bool",

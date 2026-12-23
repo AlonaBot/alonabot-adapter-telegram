@@ -52,7 +52,7 @@ alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 
 [账号字段与默认值](docs/reference/zh-CN/configuration.md)
 
-API 请求与文件下载共用实例代理。启动前需清除该机器人的已有 webhook，并确保只有一个接收端使用它的 Token 进行长轮询。
+API 请求与 HTTP 文件下载共用实例代理。启动前需清除该机器人的已有 webhook，并确保只有一个接收端使用它的 Token 进行长轮询。
 
 更多媒体用法、菜单作用域与平台 API 示例见[使用与配置指南](docs/guide/zh-CN/usage.md)。
 
@@ -61,9 +61,9 @@ API 请求与文件下载共用实例代理。启动前需清除该机器人的�
 | 项目 | 支持情况 |
 | --- | --- |
 | 会话类型 | 私聊、群组、超级群、频道、论坛话题 |
-| 接入方式 | 长轮询；webhook 接入暂不支持 |
+| 接入方式 | 通过官方或自建 Bot API 服务长轮询；webhook 接入暂不支持 |
 | 接收消息 | 文本及格式实体、图片、视频、语音、文件；audio 作为文件，animation 和 video_note 作为视频 |
-| 发送消息 | 文本、Markdown、提及、图片、视频、语音、文件；GIF 图片按动画发送 |
+| 发送消息 | 文本、Markdown、提及、图片、视频、语音、文件；GIF 图片按动画发送，视频可边下载边播放 |
 | 相册 | 连续图片与视频每组最多 10 项；入站相册按单条消息交付 |
 | 媒体来源 | HTTPS URL、平台文件、内联 Base64、Core 媒体引用与授权入站媒体 |
 | 按钮 | 链接按钮、回调按钮及点击事件；每条逻辑消息最多一个键盘，附于末次投递；相册后需追加正文承载按钮 |

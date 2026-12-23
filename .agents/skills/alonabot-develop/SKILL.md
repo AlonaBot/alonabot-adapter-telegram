@@ -9,7 +9,7 @@ description: 实现、诊断、重构或设计 Telegram Adapter 的代码时使�
 
 ## 确定责任和完成条件
 
-读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `telegram.go`，实现位于 `internal/instance/`、`internal/inbound/`、`internal/outbound/`、`internal/client/` 与 `internal/protocol/`；`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
+读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `telegram.go`，实现位于 `internal/instance/`、`internal/inbound/`、`internal/outbound/`、`internal/client/` 与 `internal/protocol/`；`action/`、`event/`、`message/`、`perm/` 是类型化平台 API、事件、消息片段与权限；`telegramtest/` 是本地 Bot API 模拟端。
 
 涉及平台接口时，先按[平台接口技能](../alonabot-platform-api/SKILL.md)查官方文档。对 Bug 先追踪输入、责任层和可复现失败；对新行为明确使用者、可观察结果和兼容性影响。需要 Core 或 SDK 配合的改动先在 Core 仓库确认方向，不在本仓绕过 SDK 或复制 Core 的逻辑。
 

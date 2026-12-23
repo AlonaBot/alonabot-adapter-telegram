@@ -49,7 +49,7 @@ func (c *recordingCore) SaveCursor(_ context.Context, raw []byte) error {
 
 func startRequest(t *testing.T, server *telegramtest.Server) adapter.StartRequest {
 	t.Helper()
-	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": server.URL()})
+	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": server.URL()})
 	if err != nil {
 		t.Fatal(err)
 	}
