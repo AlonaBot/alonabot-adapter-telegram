@@ -203,7 +203,7 @@ type instance struct {
 	id               string
 	account          adapter.Account
 	botID            int64
-	cancel           context.CancelFunc // 由 Start 在 mu 内发布，账号检查用它区分已激活实例。
+	cancel           context.CancelFunc // 由 Start 在 mu 内发布。
 	done             chan struct{}      // 仅接收 goroutine 关闭；Stop 等待其退出。
 	now              func() time.Time
 	chatTypes        sync.Map                     // Telegram 数字 ID 映射到已确认类型或正在查询的 chatTypeLookup。

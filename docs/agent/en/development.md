@@ -59,7 +59,7 @@ end
 alonabot check .
 ```
 
-Edit the declarations and account page directly. The root package embeds `plugin.yaml`, `adapter_config_schema.json`, `i18n/`, and `assets/` and supplies them through `component.FromFS`. Use the matching CLI for `alonabot build .` or `alonabot pack .`. The CLI injects the authoritative project resources and generates the Core-managed entry point.
+Edit the declarations directly. The root package embeds `plugin.yaml`, `adapter_config_schema.json`, and `assets/` and supplies them through `component.FromFS`. Use the matching CLI for `alonabot build .` or `alonabot pack .`. The CLI injects the authoritative project resources and generates the Core-managed entry point.
 
 For documentation and GitHub metadata, check the changed links, YAML and scripts, plus `git diff --check`. In CI, Repository compares the event base SHA with HEAD; docs-only changes skip Go checks. Record actual commands, platform, failures, and unrun checks in the PR.
 
@@ -78,7 +78,7 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 ## Directory layout
 
 - `telegram.go` exposes `New()`, `cmd/alonabot-adapter-telegram/` starts the standalone program, and `plugin.yaml` declares component identity and packaging.
-- `internal/instance/` owns registration, the account page, lifecycle, polling, cursors, actions, and permission caches. It can use all four other layers.
+- `internal/instance/` owns registration, lifecycle, polling, cursors, actions, and permission caches. It can use all four other layers.
 - `internal/inbound/` converts updates and button callbacks to events. Its only dependency among the five layers is `protocol`.
 - `internal/outbound/` resolves targets, checks and renders messages, sends, edits, deletes, and produces receipts. It can use `client` and `protocol`. The instance supplies chat type lookups.
 - `internal/client/` handles requests, authentication, redaction, and file transfers. Its only dependency among the five layers is `protocol`.
