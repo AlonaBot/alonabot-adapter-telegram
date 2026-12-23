@@ -11,11 +11,11 @@ description: 实现、诊断、重构或设计 Telegram Adapter 的代码时使�
 
 读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `telegram.go`，实现位于 `internal/instance/`、`internal/inbound/`、`internal/outbound/`、`internal/client/` 与 `internal/protocol/`；`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
 
-对 Bug 先追踪输入、责任层和可复现失败；对新行为明确使用者、可观察结果和兼容性影响。需要 Core 或 SDK 配合的改动先在 Core 仓库确认方向，不在本仓绕过 SDK 或复制 Core 的逻辑。
+涉及平台接口时，先按[平台接口技能](../alonabot-platform-api/SKILL.md)查官方文档。对 Bug 先追踪输入、责任层和可复现失败；对新行为明确使用者、可观察结果和兼容性影响。需要 Core 或 SDK 配合的改动先在 Core 仓库确认方向，不在本仓绕过 SDK 或复制 Core 的逻辑。
 
 ## 在一个所有者内完成修改
 
-代码风格遵循 Google Go Style Guide（可用时加载 `go-google-style-guide`、`go-google-style-decisions`、`go-google-best-practices`），命名使用[编码规范](../../../docs/agent/zh-CN/standards.md#命名)中的术语；只在信任边界做校验，不写防御性的重复检查。优先 SDK 已有能力、具体类型和标准库，类型、方法与常量按职责就近放置。本仓当前没有 `go:generate` 入口，直接维护对应资源。首次发布前改签名或语义时同步改全部调用方，不写兼容层（[编码规范](../../../docs/agent/zh-CN/standards.md#首次发布前不写兼容层)）。
+代码风格遵循 Google Go Style Guide（可用时加载 `go-google-style-guide`、`go-google-style-decisions`、`go-google-best-practices`），命名使用[编码规范](../../../docs/agent/zh-CN/standards.md#命名)中的术语；只在信任边界做校验，不写防御性的重复检查。优先 SDK 已有能力、具体类型和标准库，类型、方法与常量按职责就近放置。本仓当前没有 `go:generate` 入口，直接维护对应资源。修改内部签名或语义时同步改全部调用方，不写兼容层（[编码规范](../../../docs/agent/zh-CN/standards.md#版本与兼容性)）。
 
 本次触及的包文档、类型字段和函数阶段按[注释技能](../alonabot-code-commenting/SKILL.md)补齐。新依赖须先说明必要性与替代方案并取得维护者批准；新增限额、重试或降级须有现行行为或可复现故障依据。
 

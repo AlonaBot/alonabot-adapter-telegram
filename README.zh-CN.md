@@ -81,7 +81,7 @@ SDK 根据实例方法和格式策略推导能力。详见[消息格式声明](i
 
 - [开发与检查](docs/agent/zh-CN/development.md)：工具链、源码导航与本地验证。
 - [贡献指南](CONTRIBUTING.zh-CN.md) · [打包与发布](docs/agent/zh-CN/releasing.md)。
-- [AlonaBot 文档站](https://alonabot.github.io/) · [Core 仓库](https://github.com/AlonaBot/AlonaBot) · [Core 文档](https://github.com/AlonaBot/AlonaBot/blob/main/docs/index.md)。
+- [AlonaBot 文档站](https://alonabot.github.io/) · [Core 仓库](https://github.com/AlonaBot/AlonaBot) · [Core 文档](https://github.com/AlonaBot/AlonaBot/blob/main/docs/README.md)。
 
 License：[MIT](LICENSE)。
 

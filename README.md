@@ -81,7 +81,7 @@ The SDK derives capabilities from instance methods and format policies. See the 
 
 - [Development and checks](docs/agent/en/development.md): toolchain, source navigation, and local verification.
 - [Contribution guide](CONTRIBUTING.md) · [Packaging and releases](docs/agent/en/releasing.md).
-- [AlonaBot documentation](https://alonabot.github.io/) · [Core repository](https://github.com/AlonaBot/AlonaBot) · [Core documentation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/index.md).
+- [AlonaBot documentation](https://alonabot.github.io/) · [Core repository](https://github.com/AlonaBot/AlonaBot) · [Core documentation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/README.md).
 
 License: [MIT](LICENSE).
 

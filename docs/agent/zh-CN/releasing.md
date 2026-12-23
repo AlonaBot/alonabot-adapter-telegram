@@ -13,4 +13,4 @@ alonabot pack . --target linux/amd64 --out bin
 
 发行资产提供各平台 `.tar.gz` 归档，源码下载由 GitHub 提供。Core 从包内 `plugin.yaml` 读取组件身份与版本并绑定仓库来源。安装或更新此版本需要支持组件协议 3.0 的 Core。替换前停止组件并备份数据，保留组件 ID、来源和数据目录。Core 升级时迁移其保存的会话数据，Adapter 继续读取原有 Telegram 更新游标。
 
-[Core 发行维护](https://github.com/AlonaBot/AlonaBot/blob/main/docs/releasing.md)
+[Core 发行维护](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/releasing.md)

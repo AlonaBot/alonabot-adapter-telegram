@@ -13,4 +13,4 @@ Maintainers prepare `plugin.yaml` and `changelog/<version>/en-US.md` plus `zh-CN
 
 Release assets contain platform `.tar.gz` archives; GitHub provides source downloads. Core reads component identity and version from the packaged `plugin.yaml` and binds the repository source. Installing or updating this version requires the matching Core with component protocol 3.0. Stop the component and back up its data before replacement, retaining its ID, source, and data directory. The Core upgrade migrates its session data. The adapter continues reading the existing Telegram update cursor.
 
-[Core release maintenance](https://github.com/AlonaBot/AlonaBot/blob/main/docs/releasing.md)
+[Core release maintenance](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/releasing.md)

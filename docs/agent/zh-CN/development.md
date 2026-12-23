@@ -65,7 +65,7 @@ alonabot check .
 
 ## 出站描述与只读预检
 
-`internal/outbound/declarations/` 保存标准格式补充（`formats.json`）和组合规则及结构化例子（`combinations.json`）。直接编辑对应多行 JSON；这些文件经 `go:embed` 编入组件，单独修改也触发 Go 与组件检查。
+支持的标准格式在 `internal/instance/telegram.go` 的 `Registry()` 登记，组合规则与例子在 `internal/outbound/combinations.go`。规则只供调用方查询，实际约束在 `internal/outbound/plan.go`，两处一起修改。
 
 `Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `outbound.MaxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
 
@@ -86,7 +86,7 @@ alonabot check .
 - `action/`、`event/`、`perm/` 提供公开声明，`internal/telegramtext/` 供动作和出站共用。它们均不依赖五层实现。
 - `integration/` 通过公开入口和 `telegramtest/` 模拟端验证主路径。需要访问私有状态的测试随实现放置，生产代码不导入模拟端。
 
-[Core 源码开发](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/development/README.md) · [组件开发文档](https://alonabot.github.io/docs/tutorial/project)
+[Core 源码开发](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/development/README.md) · [组件开发文档](https://alonabot.github.io/docs/tutorial/project)
 
 ## 入站边界
 
