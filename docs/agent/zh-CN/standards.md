@@ -50,7 +50,7 @@
 - 「Core 状态库不写 SQL」只约束 Core。本仓需要存储时经 SDK 的受管 SQLite 或 `sdk/kv`。
 - 「测试提交规则」中 `contracts/wirespec_test.go`、`sdk/` 与 `internal/core/supervisor/` 的条目只约束 Core。本仓提交的测试：`integration/` 的 `*_test.go`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
 - 可调参数、协议与 SDK 接口由 Core 定义，本仓只使用，不另起别名或常量副本。
-- 公开入口是 `telegram.go`，实现位于 `internal/`，保留公共导入路径。`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
+- 公开入口是 `telegram.go`，实现位于 `internal/`，保留公共导入路径。`action/`、`event/`、`message/`、`perm/` 是类型化平台 API、事件、消息片段与权限；`telegramtest/` 是本地 Bot API 模拟端。
 - 支持的标准格式、媒体来源与文本限额在 `internal/instance/telegram.go` 的 `Registry()` 登记；组合规则的说明与例子写在 `internal/outbound/combinations.go`。标准格式的 Schema 和例子取自 SDK，相册、caption 与文本限额引用行为代码使用的同一常量，不在说明里另写数字。
 - 检查命令以[开发指南](development.md)为准。
 

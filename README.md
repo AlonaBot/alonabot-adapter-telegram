@@ -52,7 +52,7 @@ Instance settings are defined in [adapter_config_schema.json](adapter_config_sch
 
 [Account fields and defaults](docs/reference/en/configuration.md)
 
-API requests and file downloads share the instance proxy. Before starting, clear any existing webhook for the bot and ensure only one receiver uses its token for long polling.
+API requests and HTTP file downloads share the instance proxy. Before starting, clear any existing webhook for the bot and ensure only one receiver uses its token for long polling.
 
 See [usage and configuration](docs/guide/en/usage.md) for media details, menu scopes, and platform API examples.
 
@@ -61,9 +61,9 @@ See [usage and configuration](docs/guide/en/usage.md) for media details, menu sc
 | Area | Support |
 | --- | --- |
 | Conversations | Private chats, groups, supergroups, channels, and forum topics |
-| Connection | Long polling; webhook connections are not yet supported |
+| Connection | Long polling with the official or a self-hosted Bot API server; webhook connections are not yet supported |
 | Incoming messages | Text and formatting entities, images, videos, voice, and files; audio maps to files, animation and video_note map to video |
-| Outgoing messages | Text, Markdown, mentions, images, videos, voice, and files; GIF images are sent as animations |
+| Outgoing messages | Text, Markdown, mentions, images, videos, voice, and files; GIF images are sent as animations; videos can play while downloading |
 | Albums | Up to 10 consecutive images and videos per group; incoming album entries are delivered as individual messages |
 | Media sources | HTTPS URLs, platform files, inline Base64, Core media references, and authorized incoming media |
 | Buttons | URL buttons, callback buttons, and click events; one keyboard per logical message, attached to the last delivery; add text after an album to carry buttons |

@@ -114,7 +114,7 @@ func newRecordingCore() *recordingCore {
 
 func startRequest(t *testing.T, server *telegramtest.Server) adapter.StartRequest {
 	t.Helper()
-	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": server.URL()})
+	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": server.URL()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func accountStartRequest(t *testing.T, server *telegramtest.Server) adapter.Star
 		reverse.ServeHTTP(w, r)
 	}))
 	t.Cleanup(api.Close)
-	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": api.URL})
+	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": api.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestInstanceProxy(t *testing.T) {
 		reverse.ServeHTTP(w, r)
 	}))
 	defer proxy.Close()
-	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": server.URL(), "proxy_mode": "custom", "proxy": proxy.URL})
+	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": server.URL(), "proxy_mode": "custom", "proxy": proxy.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	t.Cleanup(proxy.Close)
 	t.Setenv("HTTP_PROXY", proxy.URL)
 	config, err := json.Marshal(map[string]string{
-		"token": "local-secret-token", "api_base_url": "http://telegram.invalid",
+		"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": "http://telegram.invalid",
 		"proxy_mode": "none", "proxy": proxy.URL,
 	})
 	if err != nil {
@@ -472,7 +472,7 @@ func TestCredentialsStayRedacted(t *testing.T) {
 	// 真实 HTTP 连接错误会包含完整请求 URL，Start 也必须先脱敏。
 	closed := httptest.NewServer(http.NotFoundHandler())
 	closed.Close()
-	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": closed.URL})
+	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": closed.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -762,7 +762,7 @@ func TestInvalidUpdateIDReportsFailure(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": server.URL})
+	raw, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}

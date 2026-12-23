@@ -11,6 +11,7 @@ const (
 	albumRule   = "telegram.album"
 	replyRule   = "telegram.reply_first"
 	buttonsRule = "telegram.buttons_last"
+	htmlRule    = "telegram.html_caption"
 )
 
 // albumWithButtonsExample 演示相册后接文本，再由文本携带按钮。
@@ -45,6 +46,15 @@ func CombinationRules() []msg.CombinationRule {
 			Formats:     []string{"buttons", "text", "markdown", "mention", "image", "video", "voice", "file"},
 			Description: "At most one keyboard; it attaches only to the last physical delivery. An album cannot carry buttons: add text after the album, then buttons. Labels are preserved in full and must be nonempty.",
 			ExampleJSON: json.RawMessage(albumWithButtonsExample),
+		},
+		{
+			Name:        htmlRule,
+			Formats:     []string{"telegram.html", "image", "video", "voice", "file"},
+			Description: "telegram.html directly after media becomes the caption of that delivery, on the first item of an album. That media must not set its own caption. In any other position it is sent as a separate message.",
+			ExampleJSON: json.RawMessage(`{"parts":[
+				{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},
+				{"type":"telegram.html","version":1,"payload":{"text":"<b>Title</b>"}}
+			]}`),
 		},
 		{
 			Name:        "telegram.text_run",

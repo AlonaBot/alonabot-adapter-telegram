@@ -83,7 +83,7 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 - `internal/outbound/` resolves targets, checks and renders messages, sends, edits, deletes, and produces receipts. It can use `client` and `protocol`. The instance supplies chat type lookups.
 - `internal/client/` handles requests, authentication, redaction, and file transfers. Its only dependency among the five layers is `protocol`.
 - `internal/protocol/` defines platform structures and codecs independently of other internal packages. Both `protocol` and `inbound` stay offline.
-- `action/`, `event/`, and `perm/` hold public declarations. Actions and outbound rendering share `internal/telegramtext/`. These packages stay independent of the five layers.
+- `action/`, `event/`, `message/`, and `perm/` hold public declarations. Actions and outbound rendering share `internal/telegramtext/`. These packages stay independent of the five layers.
 - `integration/` exercises the public entry against `telegramtest/`. Tests requiring private state live alongside the implementation. Production code never imports the mock.
 
 [Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)

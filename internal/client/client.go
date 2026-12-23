@@ -21,8 +21,22 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/protocol"
 )
 
-// DefaultAPIBaseURL 指向 Telegram 公共服务。
-const DefaultAPIBaseURL = "https://api.telegram.org"
+// Config 保存账号验证和实例启动共用的连接配置。
+type Config struct {
+	Token       string `json:"token"`
+	APIMode     string `json:"api_mode"`
+	APIBaseURL  string `json:"api_base_url"`
+	FileBaseURL string `json:"file_base_url"`
+	ProxyMode   string `json:"proxy_mode"`
+	Proxy       string `json:"proxy"`
+}
+
+const (
+	official = "official"
+	// SelfHosted 允许使用指定的 Bot API 服务和共享文件目录。
+	SelfHosted  = "self_hosted"
+	officialURL = "https://api.telegram.org"
+)
 
 const (
 	// ProxyModeNone 禁用代理。
@@ -34,11 +48,13 @@ const (
 
 // Client 组合独立的 HTTP 客户端、请求前缀与脱敏器；创建方负责关闭空闲连接。
 type Client struct {
-	HTTP     *http.Client
-	base     string // 已包含 bot token 的 API 前缀，以 / 结尾。
-	fileBase string // 已包含 bot token 的下载前缀，以 / 结尾。
-	redact   *strings.Replacer
-	Proxy    string // 仅 custom 模式保存，供已有实例的账号检查复用。
+	HTTP        *http.Client
+	selfHosted  bool
+	sharedFiles bool   // 自建服务未指定独立下载地址时，绝对路径指向共享目录。
+	base        string // 已包含 bot token 的 API 前缀，以 / 结尾。
+	fileBase    string // 已包含 bot token 的下载前缀，以 / 结尾。
+	redact      *strings.Replacer
+	Proxy       string // 仅 custom 模式保存，供已有实例的账号检查复用。
 }
 
 // APIError 保留平台状态、脱敏描述和重试间隔。
@@ -54,18 +70,37 @@ func (e *APIError) Error() string {
 }
 
 // New 为账号创建独立的请求传输和凭据脱敏器。
-func New(token, base, proxyMode, proxy string) (*Client, error) {
+func New(config Config) (*Client, error) {
 	// 1. 验证外部地址并建立当前实例独立的 transport。
-	baseURL, err := url.Parse(base)
-	if err != nil || baseURL.Host == "" || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
-		return nil, errors.New("invalid api_base_url")
+	token, base, proxy := config.Token, config.APIBaseURL, config.Proxy
+	switch config.APIMode {
+	case "", official:
+		base = officialURL
+		config.FileBaseURL = ""
+	case SelfHosted:
+		if strings.TrimSpace(base) == "" {
+			return nil, errors.New("api_base_url is required when api_mode is self_hosted")
+		}
+	default:
+		return nil, errors.New("invalid api_mode")
+	}
+	baseURL, err := parseBaseURL(base, "api_base_url")
+	if err != nil {
+		return nil, err
+	}
+	fileBase := base
+	if config.FileBaseURL != "" {
+		if _, err := parseBaseURL(config.FileBaseURL, "file_base_url"); err != nil {
+			return nil, err
+		}
+		fileBase = config.FileBaseURL
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	replacements := []string{token, "<redacted>", url.PathEscape(token), "<redacted>"}
 	var proxyURL *url.URL
 	var customProxy string
-	switch proxyMode {
-	case ProxyModeNone:
+	switch config.ProxyMode {
+	case "", ProxyModeNone:
 		transport.Proxy = nil
 	case proxyModeCore:
 		transport.Proxy = http.ProxyFromEnvironment
@@ -104,9 +139,22 @@ func New(token, base, proxyMode, proxy string) (*Client, error) {
 	base = strings.TrimRight(base, "/")
 	botPath := "bot" + url.PathEscape(token) + "/"
 	return &Client{
-		HTTP: client, base: base + "/" + botPath, fileBase: base + "/file/" + botPath,
-		redact: strings.NewReplacer(replacements...), Proxy: customProxy,
+		selfHosted:  config.APIMode == SelfHosted,
+		sharedFiles: config.APIMode == SelfHosted && config.FileBaseURL == "",
+		HTTP:        client,
+		base:        base + "/" + botPath,
+		fileBase:    strings.TrimRight(fileBase, "/") + "/file/" + botPath,
+		redact:      strings.NewReplacer(replacements...),
+		Proxy:       customProxy,
 	}, nil
+}
+
+func parseBaseURL(base, field string) (*url.URL, error) {
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return nil, fmt.Errorf("invalid %s", field)
+	}
+	return parsed, nil
 }
 
 type botIdentity struct {
@@ -139,16 +187,6 @@ func (c *Client) Call(ctx context.Context, method string, request any, result an
 // GetChat 按会话 ID 查询平台会话。
 func (c *Client) GetChat(ctx context.Context, chatID int64, result *protocol.Chat) error {
 	return c.request(ctx, http.MethodGet, protocol.GetChatMethod+"?chat_id="+strconv.FormatInt(chatID, 10), "", nil, result)
-}
-
-// SetFileBase 验证并设置账号的文件下载地址。
-func (c *Client) SetFileBase(base, token string) error {
-	parsed, err := url.Parse(base)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return errors.New("invalid file_base_url")
-	}
-	c.fileBase = strings.TrimRight(base, "/") + "/file/bot" + url.PathEscape(token) + "/"
-	return nil
 }
 
 // Upload 描述一个 multipart 文件；发送时读取令牌对应的内容，或直接写入内联字节。

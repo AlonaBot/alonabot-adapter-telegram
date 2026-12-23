@@ -57,7 +57,7 @@ func TestIncomingMedia(t *testing.T) {
 	}))
 	t.Cleanup(proxy.Close)
 	core := newRecordingCore()
-	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": "http://telegram.invalid", "proxy_mode": "custom", "proxy": proxy.URL})
+	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": "http://telegram.invalid", "proxy_mode": "custom", "proxy": proxy.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestCustomFileBase(t *testing.T) {
 	api.AddFile("file", "documents/file.txt", content)
 	files.AddFile("file", "documents/file.txt", content)
 	request := startRequest(t, api)
-	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_base_url": api.URL(), "file_base_url": files.URL()})
+	config, err := json.Marshal(map[string]string{"token": "local-secret-token", "api_mode": "self_hosted", "api_base_url": api.URL(), "file_base_url": files.URL()})
 	if err != nil {
 		t.Fatal(err)
 	}
