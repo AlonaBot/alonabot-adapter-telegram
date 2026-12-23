@@ -63,13 +63,13 @@ API 与 HTTP 文件下载共用实例代理；文件根地址与 API 根地址�
    ```
 
 3. 停用使用该 Token 的账号和其他程序，向官方服务调用一次 [`logOut`](https://core.telegram.org/bots/api#logout)。此后 10 分钟内不能重新登录官方服务。
-4. 在账号设置中选择「自建服务」，`api_base_url` 填 `http://telegram-bot-api:8081`，`file_base_url` 留空，验证 Token 后保存。
+4. 在账号配置表单中将 `api_mode` 设为 `self_hosted`，`api_base_url` 填 `http://telegram-bot-api:8081`，`file_base_url` 留空，然后保存。
 
 `--local` 下，`getFile` 返回服务端的绝对路径，因此两个容器要把同一个卷挂到相同路径。该镜像以 101 用户组保存文件，`group_add` 让 AlonaBot 有权读取。服务只提供 HTTP，请求地址中含有 Token，示例没有发布端口，不要将它暴露到公网。
 
 无法共享目录时，将 `file_base_url` 设为能按 `/file/bot<TOKEN>/<file_path>` 提供文件的 HTTP 服务根地址。相对路径始终走 HTTP，`file_base_url` 为空时沿用 `api_base_url`。
 
-升级前已填写自建地址的账号，升级后要重新选择「自建服务」。默认的 `official` 会忽略两个自建地址。
+升级前已填写自建地址的账号，升级后要将 `api_mode` 改为 `self_hosted`。默认的 `official` 会忽略两个自建地址。
 
 ### 在群组中收不到消息
 

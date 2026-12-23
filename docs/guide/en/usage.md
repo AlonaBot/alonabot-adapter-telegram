@@ -63,13 +63,13 @@ The official service accepts uploads up to 50 MB (10 MB for photos) and download
    ```
 
 3. Stop the account and any other program using this token, then call [`logOut`](https://core.telegram.org/bots/api#logout) once on the official service. You cannot log back in to the official service for 10 minutes.
-4. In account settings, select **Self-hosted service**, set `api_base_url` to `http://telegram-bot-api:8081`, leave `file_base_url` empty, verify the token and save.
+4. In the account configuration form, set `api_mode` to `self_hosted`, set `api_base_url` to `http://telegram-bot-api:8081`, leave `file_base_url` empty, then save.
 
 With `--local`, `getFile` returns an absolute path on the server, so both containers must mount the same volume at the same path. The image stores files under group 101, and `group_add` gives AlonaBot read access. The server speaks plain HTTP and request URLs contain the token. The example publishes no port for it; do not expose it to the internet.
 
 If you cannot share the directory, set `file_base_url` to an HTTP service that serves `/file/bot<TOKEN>/<file_path>`. Relative paths always use HTTP and fall back to `api_base_url` when `file_base_url` is empty.
 
-After upgrading, accounts that already had custom URLs must select **Self-hosted service** again. The default `official` mode ignores both custom URLs.
+After upgrading, accounts that already had custom URLs must set `api_mode` to `self_hosted`. The default `official` mode ignores both custom URLs.
 
 ### No messages arrive in groups
 

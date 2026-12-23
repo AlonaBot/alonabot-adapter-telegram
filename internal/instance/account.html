@@ -12,23 +12,6 @@
       <label class="ab-label" for="token" data-key="account.token"></label>
       <input class="ab-input" id="token" type="password" required autocomplete="off" spellcheck="false">
     </p>
-    <p>
-      <label class="ab-label" for="api-mode" data-key="account.api_mode"></label>
-      <select class="ab-input" id="api-mode">
-        <option value="official" data-key="account.official"></option>
-        <option value="self_hosted" data-key="account.self_hosted"></option>
-      </select>
-    </p>
-    <div id="api-options" hidden>
-      <p>
-        <label class="ab-label" for="api-base" data-key="account.api_base_url"></label>
-        <input class="ab-input" id="api-base" type="url" required>
-      </p>
-      <p>
-        <label class="ab-label" for="file-base" data-key="account.file_base_url"></label>
-        <input class="ab-input" id="file-base" type="url">
-      </p>
-    </div>
     <details id="proxy-options" hidden>
       <summary data-key="account.proxy_options"></summary>
       <p>
@@ -51,10 +34,6 @@
     const verify = document.getElementById('verify');
     const useToken = document.getElementById('use-token');
     const status = document.getElementById('status');
-    const apiMode = document.getElementById('api-mode');
-    const apiOptions = document.getElementById('api-options');
-    const apiBase = document.getElementById('api-base');
-    const fileBase = document.getElementById('file-base');
     let context;
     let verifiedPatch;
 
@@ -70,13 +49,6 @@
       }
     });
 
-    function updateFields(busy) {
-      apiOptions.hidden = apiMode.value !== 'self_hosted';
-      apiBase.disabled = fileBase.disabled = busy || apiOptions.hidden;
-      verify.disabled = token.disabled = proxy.disabled = apiMode.disabled = busy;
-    }
-    apiMode.addEventListener('change', () => updateFields(false));
-
     async function initialize() {
       try {
         context = await AlonaBot.getConfigContext();
@@ -84,10 +56,6 @@
           proxyOptions.hidden = false;
           proxyOptions.open = !context.config.proxy?.$secret_set;
         }
-        apiMode.value = context.config.api_mode || 'official';
-        apiBase.value = context.config.api_base_url || '';
-        fileBase.value = context.config.file_base_url || '';
-        updateFields(false);
         form.hidden = false;
       } catch {
         status.textContent = await AlonaBot.t('account.context_failed');
@@ -103,18 +71,16 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       clearVerification();
-      const patch = { token: token.value.trim(), api_mode: apiMode.value };
-      if (apiMode.value === 'self_hosted') {
-        patch.api_base_url = apiBase.value.trim();
-        patch.file_base_url = fileBase.value.trim();
-      }
+      const patch = { token: token.value.trim() };
       if (!patch.token) return;
       if (context.config.proxy_mode === 'custom' && proxy.value.trim()) patch.proxy = proxy.value.trim();
 
-      updateFields(true);
+      verify.disabled = token.disabled = proxy.disabled = true;
       try {
         const result = await AlonaBot.request('POST', '/account/check', {
           ...patch,
+          api_mode: context.config.api_mode,
+          api_base_url: context.config.api_base_url,
           proxy_mode: context.config.proxy_mode,
           instance_id: context.mode === 'edit' ? context.instance_id : undefined
         });
@@ -134,19 +100,17 @@
       } catch {
         status.textContent = await AlonaBot.t('account.verify_failed');
       } finally {
-        updateFields(false);
+        verify.disabled = token.disabled = proxy.disabled = false;
       }
     });
 
     useToken.addEventListener('click', async () => {
-      updateFields(true);
-      useToken.disabled = true;
+      verify.disabled = token.disabled = proxy.disabled = useToken.disabled = true;
       try {
         await AlonaBot.completeConfig({ patch: verifiedPatch });
       } catch {
         status.textContent = await AlonaBot.t('account.submit_failed');
-        updateFields(false);
-        useToken.disabled = false;
+        verify.disabled = token.disabled = proxy.disabled = useToken.disabled = false;
       }
     });
 
