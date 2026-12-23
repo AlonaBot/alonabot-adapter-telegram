@@ -39,7 +39,7 @@ func (*Sender) CheckMessage(ctx context.Context, to string, chain msg.Chain) (ms
 			continue
 		}
 		for _, segment := range content {
-			if _, _, safe := checkMedia(segment); safe != nil {
+			if _, safe := checkMedia(segment); safe != nil {
 				return msg.SupportUnsupported, safe
 			}
 		}

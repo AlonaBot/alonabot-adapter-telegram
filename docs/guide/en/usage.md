@@ -86,7 +86,7 @@ Images, videos, files, and voice accept `https_url`, `inline_base64`, `media_ref
 
 ### Rich message formats and combinations
 
-Text and media captions support bold, links, `blockquote`, `expandable_blockquote` and other text formatting. For photos, GIFs, videos, voice messages and files, `CaptionEntities` uses UTF-16 offsets and lengths relative to each `Caption`. Albums preserve formatting per item. Videos set `supports_streaming=true` both individually and in albums.
+Videos set `supports_streaming=true` both individually and in albums, so clients can play them while downloading.
 
 Outbound descriptions declare `text`, `markdown`, `image`, `video`, `voice`, `file`, `mention`, `quote`, and `buttons` supported; `forward` is `unsupported`. Merged adjacent text and mentions allow up to 4096 UTF-16 code units; media captions allow 1024. Button labels must be nonempty and are preserved in full; no label length limit is declared. Sending validates the separate 64-byte callback token limit.
 

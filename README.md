@@ -63,8 +63,7 @@ See [usage and configuration](docs/guide/en/usage.md) for media details, menu sc
 | Conversations | Private chats, groups, supergroups, channels, and forum topics |
 | Connection | Long polling with the official or a self-hosted Bot API server; webhook connections are not yet supported |
 | Incoming messages | Text and formatting entities, images, videos, voice, and files; audio maps to files, animation and video_note map to video |
-| Outgoing messages | Text, Markdown, mentions, images, videos, voice, and files; GIF images are sent as animations |
-| Formatting | Text and media captions preserve formatting, including regular and expandable block quotes. Videos request streaming playback. |
+| Outgoing messages | Text, Markdown, mentions, images, videos, voice, and files; GIF images are sent as animations; videos can play while downloading |
 | Albums | Up to 10 consecutive images and videos per group; incoming album entries are delivered as individual messages |
 | Media sources | HTTPS URLs, platform files, inline Base64, Core media references, and authorized incoming media |
 | Buttons | URL buttons, callback buttons, and click events; one keyboard per logical message, attached to the last delivery; add text after an album to carry buttons |

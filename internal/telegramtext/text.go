@@ -45,7 +45,6 @@ func Entity(text string, entity msg.TextEntity, base int) (map[string]any, *errc
 		return nil, errcode.InvalidArgument.New("invalid UTF-16 entity range")
 	}
 	names := map[msg.EntityType]string{
-		msg.EntityBlockquote: "blockquote", msg.EntityExpandableBlockquote: "expandable_blockquote",
 		msg.EntityBold: "bold", msg.EntityItalic: "italic",
 		msg.EntityUnderline: "underline", msg.EntityStrikethrough: "strikethrough",
 		msg.EntitySpoiler: "spoiler", msg.EntityCode: "code", msg.EntityPre: "pre",

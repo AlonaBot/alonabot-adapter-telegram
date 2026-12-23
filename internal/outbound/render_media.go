@@ -36,7 +36,7 @@ func isStandaloneMedia(s msg.Segment) bool {
 // renderMedia 使用输入链原下标命名上传字段；引用来源须已由 Core 准备为平台文件或读取令牌。
 func renderMedia(segment msg.Segment, index uint32) (map[string]any, *client.Upload, *errcode.Error) {
 	// 1. 校验媒体并解码内联内容，再确定平台媒体类型与附加参数。
-	content, entities, err := checkMedia(segment)
+	content, err := checkMedia(segment)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -64,9 +64,6 @@ func renderMedia(segment msg.Segment, index uint32) (map[string]any, *client.Upl
 	case msg.FileSegment:
 		source, caption, kind = media.Source, media.Caption, "document"
 		filename = media.Filename
-	}
-	if len(entities) > 0 {
-		result["caption_entities"] = entities
 	}
 	if caption != "" {
 		result["caption"] = caption
@@ -100,58 +97,49 @@ func renderMedia(segment msg.Segment, index uint32) (map[string]any, *client.Upl
 	}
 }
 
-func mediaSource(segment msg.Segment) (msg.MediaSource, string, []msg.TextEntity) {
+func mediaSource(segment msg.Segment) (msg.MediaSource, string) {
 	switch media := segment.(type) {
 	case msg.ImageSegment:
-		return media.Source, media.Caption, media.CaptionEntities
+		return media.Source, media.Caption
 	case msg.VideoSegment:
-		return media.Source, media.Caption, media.CaptionEntities
+		return media.Source, media.Caption
 	case msg.VoiceSegment:
-		return media.Source, media.Caption, media.CaptionEntities
+		return media.Source, media.Caption
 	case msg.FileSegment:
-		return media.Source, media.Caption, media.CaptionEntities
+		return media.Source, media.Caption
 	}
-	return msg.MediaSource{}, "", nil
+	return msg.MediaSource{}, ""
 }
 
-// checkMedia 校验媒体参数；返回内联字节和按说明自身偏移渲染的实体。
-func checkMedia(segment msg.Segment) ([]byte, []map[string]any, *errcode.Error) {
+// checkMedia 校验媒体参数；仅内联来源返回解码字节，其他合法来源返回 nil。
+func checkMedia(segment msg.Segment) ([]byte, *errcode.Error) {
 	// 1. 按文件名与 UTF-16 码元数检查发送限制。
-	source, caption, entities := mediaSource(segment)
+	source, caption := mediaSource(segment)
 	if file, ok := segment.(msg.FileSegment); ok && strings.ContainsAny(file.Filename, "/\\") {
-		return nil, nil, InvalidPlan("file filename must not contain a path")
+		return nil, InvalidPlan("file filename must not contain a path")
 	}
 	if telegramtext.UTF16Length(caption) > maxCaptionUTF16 {
-		return nil, nil, InvalidPlan("telegram caption exceeds UTF-16 length limit")
-	}
-
-	var rendered []map[string]any
-	for _, entity := range entities {
-		field, err := telegramtext.Entity(caption, entity, 0)
-		if err != nil {
-			return nil, nil, err
-		}
-		rendered = append(rendered, field)
+		return nil, InvalidPlan("telegram caption exceeds UTF-16 length limit")
 	}
 
 	// 2. 校验 URL 或内联编码；引用来源仅使用 Core 已授权的元数据。
 	switch {
 	case source.PlatformFile != "", source.MediaRef != "", source.Incoming != nil:
-		return nil, rendered, nil
+		return nil, nil
 	case source.InlineBase64 != "":
 		content, err := base64.StdEncoding.DecodeString(source.InlineBase64)
 		if err != nil {
-			return nil, nil, InvalidPlan("invalid inline_base64: " + err.Error())
+			return nil, InvalidPlan("invalid inline_base64: " + err.Error())
 		}
-		return content, rendered, nil
+		return content, nil
 	case source.HTTPSURL != "":
 		parsed, err := url.Parse(source.HTTPSURL)
 		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-			return nil, nil, InvalidPlan("media URL must use https")
+			return nil, InvalidPlan("media URL must use https")
 		}
-		return nil, rendered, nil
+		return nil, nil
 	default:
-		return nil, nil, InvalidPlan("media source must be platform_file, media_ref, incoming, inline_base64 or https_url")
+		return nil, InvalidPlan("media source must be platform_file, media_ref, incoming, inline_base64 or https_url")
 	}
 }
 

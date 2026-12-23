@@ -7,7 +7,7 @@ import (
 )
 
 // mediaSegment 将首个受支持的附件映射为带平台来源的片段，不下载内容。
-func mediaSegment(m *protocol.Message, entities []msg.TextEntity) msg.Segment {
+func mediaSegment(m *protocol.Message) msg.Segment {
 	var file *protocol.File
 	switch {
 	case len(m.Photo) > 0:
@@ -39,12 +39,12 @@ func mediaSegment(m *protocol.Message, entities []msg.TextEntity) msg.Segment {
 	source := incoming.Source()
 	switch {
 	case len(m.Photo) > 0 || m.Sticker != nil:
-		return msg.ImageSegment{Source: source, Caption: deref(m.Caption), CaptionEntities: entities}
+		return msg.ImageSegment{Source: source, Caption: deref(m.Caption)}
 	case m.Video != nil || m.Animation != nil || m.VideoNote != nil:
-		return msg.VideoSegment{Source: source, Caption: deref(m.Caption), CaptionEntities: entities, Duration: time.Duration(file.Duration) * time.Second}
+		return msg.VideoSegment{Source: source, Caption: deref(m.Caption), Duration: time.Duration(file.Duration) * time.Second}
 	case m.Voice != nil:
-		return msg.VoiceSegment{Source: source, Caption: deref(m.Caption), CaptionEntities: entities, Duration: time.Duration(file.Duration) * time.Second}
+		return msg.VoiceSegment{Source: source, Caption: deref(m.Caption), Duration: time.Duration(file.Duration) * time.Second}
 	default:
-		return msg.FileSegment{Source: source, Filename: deref(file.Filename), MIME: deref(file.MIME), Caption: deref(m.Caption), CaptionEntities: entities}
+		return msg.FileSegment{Source: source, Filename: deref(file.Filename), MIME: deref(file.MIME), Caption: deref(m.Caption)}
 	}
 }

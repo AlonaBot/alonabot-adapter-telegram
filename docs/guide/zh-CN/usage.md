@@ -86,7 +86,7 @@ Telegram 机器人默认开启[隐私模式](https://core.telegram.org/bots/feat
 
 ### 富消息格式与组合
 
-正文和媒体说明支持粗体、链接、普通引用（`blockquote`）和折叠引用（`expandable_blockquote`）等格式。图片、GIF、视频、语音和文件的 `CaptionEntities` 按各自 `Caption` 的 UTF-16 码元计算偏移与长度。相册逐项保留格式，单发和相册中的视频均设置 `supports_streaming=true`。
+单发和相册中的视频均设置 `supports_streaming=true`，边下载边播放。
 
 出站描述声明支持 `text`、`markdown`、`image`、`video`、`voice`、`file`、`mention`、`quote`、`buttons`，`forward` 为 `unsupported`。文本与相邻提及合并后最多 4096 个 UTF-16 码元，媒体 caption 最多 1024 个 UTF-16 码元。按钮 label 须非空并完整保留；描述未声明 label 长度上限。回调 token 的 64 字节限制由发送时校验。
 
