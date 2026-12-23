@@ -89,10 +89,15 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 			return outbound.InvalidPlan("duplicate command: " + command.Name)
 		}
 		seen[command.Name] = true
-		if length := utf8.RuneCountInString(command.Description); length < 1 || length > maxCommandDescriptionRunes {
-			return outbound.InvalidPlan(fmt.Sprintf("command description must contain 1 to %d characters", maxCommandDescriptionRunes))
+		description := command.Description
+		if description == "" || !utf8.ValidString(description) {
+			return outbound.InvalidPlan("command description must be nonempty valid UTF-8")
 		}
-		commands = append(commands, botCommand{Name: command.Name, Description: command.Description})
+		// 一条说明过长会让平台拒绝整份菜单，因此缩短后提交。
+		if utf8.RuneCountInString(description) > maxCommandDescriptionRunes {
+			description = string([]rune(description)[:maxCommandDescriptionRunes-1]) + "…"
+		}
+		commands = append(commands, botCommand{Name: command.Name, Description: description})
 	}
 
 	// 2. 同一 scope 和语言整份覆盖，只以平台 true 作为接受回执。
