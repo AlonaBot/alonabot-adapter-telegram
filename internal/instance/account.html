@@ -79,6 +79,7 @@
       try {
         const result = await AlonaBot.request('POST', '/account/check', {
           ...patch,
+          api_mode: context.config.api_mode,
           api_base_url: context.config.api_base_url,
           proxy_mode: context.config.proxy_mode,
           instance_id: context.mode === 'edit' ? context.instance_id : undefined

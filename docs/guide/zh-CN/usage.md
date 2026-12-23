@@ -6,20 +6,70 @@
 
 ## 实例配置
 
-配置 `token` 后即可使用 long polling 收发消息；`api_base_url` 缺省为 Telegram 公共服务地址。拉取更新失败时，账号显示「重连中」和原因，恢复后变回「在线」。
+配置 `token` 后即可使用 long polling 收发消息；默认使用 Telegram 官方服务。拉取更新失败时，账号显示「重连中」和原因，恢复后变回「在线」。
 在 WebUI 添加账号时，可在「账号设置」中验证 Bot Token，查看机器人名称和用户名后再保存。
 
 | 配置 | 缺省值 | 用途 |
 | --- | --- | --- |
 | `token` | 必填 | Bot Token，按 secret 保存 |
-| `api_base_url` | `https://api.telegram.org` | API 服务根地址，适配器追加 `/bot<TOKEN>/<method>` |
-| `file_base_url` | 空 | 独立文件服务根地址，追加 `/file/bot<TOKEN>/<file_path>`；留空时沿用 `api_base_url` |
+| `api_mode` | `official` | `official` 固定使用 Telegram 官方服务，`self_hosted` 使用自建服务 |
+| `api_base_url` | 空 | 自建时必填的 API 根地址，适配器追加 `/bot<TOKEN>/<method>` |
+| `file_base_url` | `""` | 自建时可选。填写后全部文件经 HTTP 下载，留空时从共享目录读取绝对路径 |
 | `proxy_mode` | `none` | `none` 直连、`core` 使用 Core 代理环境、`custom` 使用实例代理 |
 | `proxy` | 空 | `custom` 模式的 HTTP、HTTPS 或 SOCKS5 代理地址 |
 | `auto_sync_commands` | `true` | Core 自动维护按聊天发布的命令菜单 |
 | `clear_commands_on_disable` | `true` | 从自动模式切到手动模式时清理受管菜单 |
 
-API 与文件下载共用实例代理；文件根地址与 API 根地址均支持路径前缀。
+API 与 HTTP 文件下载共用实例代理；文件根地址与 API 根地址均支持路径前缀。
+
+### 使用自建 Bot API 服务
+
+官方服务上传文件最大 50 MB（图片 10 MB），下载最大 20 MB。需要收发更大的文件时，可自建 [Telegram Bot API Server](https://github.com/tdlib/telegram-bot-api#usage)，以 `--local` 启动后可上传 2000 MB，下载不限大小。Core 和插件各自的媒体大小上限仍然有效。
+
+1. 在 my.telegram.org [申请 `api_id` 和 `api_hash`](https://core.telegram.org/api/obtaining_api_id)，写入 compose 文件旁的 `.env`：
+
+   ```dotenv
+   TELEGRAM_API_ID=<api_id>
+   TELEGRAM_API_HASH=<api_hash>
+   ```
+
+2. Telegram 只提供源码，下面使用社区维护的 [aiogram/telegram-bot-api](https://github.com/aiogram/telegram-bot-api) 镜像。已有 AlonaBot 的 compose 文件时，只需合入 `group_add`、两处 `telegram-bot-api-data` 和 `telegram-bot-api` 服务，再执行 `docker compose up -d`。
+
+   ```yaml
+   services:
+     alonabot:
+       image: ghcr.io/alonabot/alonabot:latest
+       init: true
+       group_add: ["101"]
+       volumes:
+         - alonabot-data:/data
+         - telegram-bot-api-data:/var/lib/telegram-bot-api:ro
+       ports:
+         - "127.0.0.1:7650:7650"
+
+     telegram-bot-api:
+       image: aiogram/telegram-bot-api:10.5
+       restart: unless-stopped
+       environment:
+         TELEGRAM_API_ID: ${TELEGRAM_API_ID:?}
+         TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?}
+         TELEGRAM_LOCAL: "1"
+       volumes:
+         - telegram-bot-api-data:/var/lib/telegram-bot-api
+
+   volumes:
+     alonabot-data:
+     telegram-bot-api-data:
+   ```
+
+3. 停用使用该 Token 的账号和其他程序，向官方服务调用一次 [`logOut`](https://core.telegram.org/bots/api#logout)。此后 10 分钟内不能重新登录官方服务。
+4. 在账号配置表单中将 `api_mode` 设为 `self_hosted`，`api_base_url` 填 `http://telegram-bot-api:8081`，`file_base_url` 留空，然后保存。
+
+`--local` 下，`getFile` 返回服务端的绝对路径，因此两个容器要把同一个卷挂到相同路径。该镜像以 101 用户组保存文件，`group_add` 让 AlonaBot 有权读取。服务只提供 HTTP，请求地址中含有 Token，示例没有发布端口，不要将它暴露到公网。
+
+无法共享目录时，将 `file_base_url` 设为能按 `/file/bot<TOKEN>/<file_path>` 提供文件的 HTTP 服务根地址。相对路径始终走 HTTP，`file_base_url` 为空时沿用 `api_base_url`。
+
+升级前已填写自建地址的账号，升级后要将 `api_mode` 改为 `self_hosted`。默认的 `official` 会忽略两个自建地址。
 
 ### 在群组中收不到消息
 
@@ -36,11 +86,27 @@ Telegram 机器人默认开启[隐私模式](https://core.telegram.org/bots/feat
 
 ### 富消息格式与组合
 
+单发和相册中的视频均设置 `supports_streaming=true`，边下载边播放。上传 MP4、MOV 时，适配器会先读取文件中的宽高和时长一并提交，因此索引位于文件末尾的视频会从 Core 读取两遍；其他格式和直接提交的 HTTPS 地址由 Telegram 识别。
+
 出站描述声明支持 `text`、`markdown`、`image`、`video`、`voice`、`file`、`mention`、`quote`、`buttons`，`forward` 为 `unsupported`。文本与相邻提及合并后最多 4096 个 UTF-16 码元，媒体 caption 最多 1024 个 UTF-16 码元。按钮 label 须非空并完整保留；描述未声明 label 长度上限。回调 token 的 64 字节限制由发送时校验。
 
 - `telegram.album`：连续图片和视频按最多 10 项分组，单项单独发送；GIF 动画和语音切断相册。
 - `telegram.reply_first`：一条逻辑消息最多一个引用，归首次物理投递，引用须属于同一聊天。
 - `telegram.buttons_last`：一条逻辑消息最多一个键盘，归末次物理投递；末次相册需要追加承载按钮的正文。
+- `telegram.html_caption`：`telegram.html` 紧跟在媒体后面时作为该次投递的说明，相册挂在首项，此时媒体不能再带自己的 caption；其他位置单独发送一条消息。
+
+需要折叠引用、剧透或富文本说明时，用公开 `message` 包的 `HTML`（与 SDK 同名，导入时取别名）：
+
+```go
+import tgmessage "github.com/AlonaBot/alonabot-adapter-telegram/message"
+
+c.Send(message.Chain{
+    message.VideoURL("https://example.com/clip.mp4"),
+    tgmessage.HTML("<b>标题</b>\n<blockquote expandable>很长的正文</blockquote>"),
+})
+```
+
+内容按 [Telegram HTML](https://core.telegram.org/bots/api#html-style) 原样提交，标签和长度由 Telegram 校验；外部文字先用 `html.EscapeString` 转义。`c.Edit` 同样接受 `HTML`。发往其他平台返回 `UNSUPPORTED`。
 
 Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 

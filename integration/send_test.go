@@ -56,7 +56,7 @@ func TestSendPlan(t *testing.T) {
 			// 1. 每个场景启动独立实例与媒体源，注入单一平台或预检故障。
 			server := telegramtest.NewServer(t, "send-test-secret")
 			core := &sendTestCore{recordingCore: newRecordingCore(), media: map[string][]byte{"photo-a": bytes.Repeat([]byte{0, 1, 255}, 400000), "photo-b": []byte("second photo"), "document": []byte("document bytes")}}
-			config, err := json.Marshal(map[string]string{"token": "send-test-secret", "api_base_url": server.URL()})
+			config, err := json.Marshal(map[string]string{"token": "send-test-secret", "api_mode": "self_hosted", "api_base_url": server.URL()})
 			if err != nil {
 				t.Fatal(err)
 			}

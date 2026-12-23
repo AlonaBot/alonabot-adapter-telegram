@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
@@ -33,7 +35,7 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*FileLocation, err
 		}
 		return nil, err
 	}
-	if file.Size != nil && *file.Size > maxDownloadSize {
+	if !c.selfHosted && file.Size != nil && *file.Size > maxDownloadSize {
 		return nil, downloadUnsupported()
 	}
 	if file.Path == "" {
@@ -44,7 +46,7 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*FileLocation, err
 
 // Download 按字节范围读取文件并返回下一偏移量和结束标记。
 func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64, length uint32) (data []byte, next uint64, eof bool, err error) {
-	if offset > maxDownloadSize {
+	if !c.selfHosted && offset > maxDownloadSize {
 		return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds download limit"}
 	}
 	if file.Size != nil {
@@ -55,7 +57,13 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 			return nil, offset, true, nil
 		}
 	}
-	requested := min(uint64(length), maxDownloadSize-offset)
+	requested := uint64(length)
+	if !c.selfHosted {
+		requested = min(requested, maxDownloadSize-offset)
+	} else if c.sharedFiles && filepath.IsAbs(file.Path) {
+		return c.readSharedFile(file.Path, offset, requested)
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.fileBase+file.Path, nil)
 	if err != nil {
 		return nil, offset, false, c.SafeError(err)
@@ -74,7 +82,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 		var total uint64
 		header := response.Header.Get("Content-Range")
 		if n, parseErr := fmt.Sscanf(header, "bytes */%d", &total); parseErr == nil && n == 1 && header == fmt.Sprintf("bytes */%d", total) {
-			if total > maxDownloadSize {
+			if !c.selfHosted && total > maxDownloadSize {
 				return nil, offset, false, downloadUnsupported()
 			}
 			if offset == total {
@@ -92,7 +100,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 		if parseErr != nil || n != 3 || header != fmt.Sprintf("bytes %d-%d/%d", start, end, total) || start != offset || end < start || end >= total || end-start >= requested {
 			return nil, offset, false, c.SafeError(fmt.Errorf("telegram invalid Content-Range: %q", header))
 		}
-		if total > maxDownloadSize {
+		if !c.selfHosted && total > maxDownloadSize {
 			return nil, offset, false, downloadUnsupported()
 		}
 		data, err = io.ReadAll(io.LimitReader(response.Body, int64(end-start)+2))
@@ -111,7 +119,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 		}
 		return nil, offset, false, c.SafeError(fmt.Errorf("telegram download status %d: %s", response.StatusCode, body))
 	}
-	if response.ContentLength > maxDownloadSize {
+	if !c.selfHosted && response.ContentLength > maxDownloadSize {
 		return nil, offset, false, downloadUnsupported()
 	}
 
@@ -126,7 +134,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 	if err != nil {
 		return nil, offset, false, c.SafeError(err)
 	}
-	if offset+uint64(len(data)) > maxDownloadSize {
+	if !c.selfHosted && offset+uint64(len(data)) > maxDownloadSize {
 		return nil, offset, false, downloadUnsupported()
 	}
 	eof = uint64(len(data)) <= requested
@@ -138,4 +146,37 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 
 func downloadUnsupported() error {
 	return &sdk.Error{Code: errcode.Unsupported, Message: "telegram file exceeds 20 MiB download limit"}
+}
+
+// readSharedFile 按 --local 返回的绝对路径读取共享目录，文件名可能包含 Bot Token。
+func (c *Client) readSharedFile(path string, offset, length uint64) ([]byte, uint64, bool, error) {
+	// 1. 以实际文件大小判断末块，getFile 可以省略 file_size。
+	failure := func(err error) error {
+		return fmt.Errorf("cannot read telegram file: share the directory between the Bot API server and Core or set file_base_url: %w", c.SafeError(err))
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, offset, false, failure(err)
+	}
+	defer file.Close() //nolint:errcheck // 只读文件关闭仅释放描述符。
+	stat, err := file.Stat()
+	if err != nil {
+		return nil, offset, false, failure(err)
+	}
+	size := uint64(stat.Size())
+	if offset > size {
+		return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
+	}
+	if offset == size {
+		return nil, offset, true, nil
+	}
+
+	// 2. ReadAt 在请求范围未读满时返回错误，保留已读部分。
+	data := make([]byte, min(length, size-offset))
+	n, err := file.ReadAt(data, int64(offset))
+	next := offset + uint64(n)
+	if err != nil {
+		return data[:n], next, false, failure(err)
+	}
+	return data, next, next == size, nil
 }

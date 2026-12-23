@@ -57,6 +57,7 @@ func renderMedia(segment msg.Segment, index uint32) (map[string]any, *client.Upl
 		}
 	case msg.VideoSegment:
 		source, caption, kind = media.Source, media.Caption, "video"
+		result["supports_streaming"] = true
 		if media.Duration != 0 {
 			result["duration"] = uint64(media.Duration / time.Second)
 		}

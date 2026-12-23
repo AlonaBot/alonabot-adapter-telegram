@@ -2,6 +2,7 @@
 package outbound
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -72,6 +73,11 @@ func (s *Sender) SendPlan(_ context.Context, to string, chain msg.Chain) ([]adap
 // sendOperation 执行一次 Bot API 发送，保留相册消息和可用 ID。
 func (s *Sender) sendOperation(ctx context.Context, operation sendOperation) (*msg.SendResult, *errcode.Error) {
 	// 1. 调用平台；上传只读取当前操作使用的媒体。
+	for _, video := range operation.videos {
+		if err := s.describeVideo(ctx, video); err != nil {
+			return adapter.Rejected(), s.client.SendError(ctx, err)
+		}
+	}
 	result := adapter.Accepted()
 	result.CapabilitiesUsed = usedSendCapabilities(operation)
 	var messages []sentMessage
@@ -135,19 +141,20 @@ func (s *Sender) sendOperation(ctx context.Context, operation sendOperation) (*m
 
 // writeSendMedia 将内联字节或 Core 令牌内容写入当前上传；取消和读取、写入错误原样返回。
 func (s *Sender) writeSendMedia(ctx context.Context, writer io.Writer, upload client.Upload) error {
-	// 1. 内联来源直接写入规划阶段已解码的字节。
-	if upload.Token == "" {
-		_, err := writer.Write(upload.Content)
-		return err
-	}
-
-	// 2. 令牌来源按本操作的上下文分块读取，保留上传和关闭错误。
-	reader, err := adapter.OpenMedia(ctx, s.core, upload.Token)
+	reader, err := s.openUpload(ctx, upload)
 	if err != nil {
 		return err
 	}
 	_, err = io.Copy(writer, reader)
 	return errors.Join(err, reader.Close())
+}
+
+// openUpload 读取规划阶段已解码的内联字节，或按本操作的上下文分块读取令牌内容。
+func (s *Sender) openUpload(ctx context.Context, upload client.Upload) (io.ReadCloser, error) {
+	if upload.Token == "" {
+		return io.NopCloser(bytes.NewReader(upload.Content)), nil
+	}
+	return adapter.OpenMedia(ctx, s.core, upload.Token)
 }
 
 const buttonsCapability = "message.buttons"
