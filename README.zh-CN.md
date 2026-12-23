@@ -46,7 +46,7 @@ alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 
 ## 配置
 
-安装后，在 Core 添加 Telegram 账号并填写 Bot Token。WebUI 添加账号时，打开「账号设置」验证 Token，确认机器人名称和用户名，再保存账号。
+安装后，在 Core 添加 Telegram 账号并填写 Bot Token。
 
 实例配置以 [adapter_config_schema.json](adapter_config_schema.json) 为准：
 

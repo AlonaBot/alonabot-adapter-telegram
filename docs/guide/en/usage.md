@@ -7,7 +7,6 @@ This version requires the matching Core with component protocol 3.0. After insta
 ## Instance configuration
 
 Set `token` to send and receive messages through long polling. The default service is Telegram’s official Bot API. While updates cannot be fetched, the account shows **Reconnecting** with the reason, then returns to **Online**.
-When adding an account in WebUI, **Account settings** verifies the Bot Token and shows the bot's name and username before you save.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |

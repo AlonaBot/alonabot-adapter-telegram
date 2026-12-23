@@ -12,7 +12,7 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/instance"
 )
 
-//go:embed plugin.yaml adapter_config_schema.json i18n assets
+//go:embed plugin.yaml adapter_config_schema.json assets
 var projectFiles embed.FS
 
 // AdapterID 标识平台名称。
@@ -21,14 +21,12 @@ const AdapterID = instance.AdapterID
 // Instance 暴露 Telegram 账号的生命周期、标准发送与平台操作方法。
 type Instance = instance.Instance
 
-// entrypoint 保持入口包身份，并将同一适配器的实例与 HTTP 路由交给 SDK。
+// entrypoint 保持入口包身份，并将适配器实例交给 SDK。
 type entrypoint struct {
 	adapter.Adapter[*Instance]
-	adapter.HTTPRegistrar
 }
 
 // New 创建独立的适配器，并绑定组件资源。
 func New() adapter.Adapter[*Instance] {
-	a := instance.New(component.FromFS(projectFiles))
-	return &entrypoint{Adapter: a, HTTPRegistrar: a}
+	return &entrypoint{Adapter: instance.New(component.FromFS(projectFiles))}
 }
