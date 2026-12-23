@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
@@ -83,6 +84,14 @@ func TestCommandMenu(t *testing.T) {
 	}
 	if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: adapter.CommandMenuScope{Type: "default"}}); safe != nil {
 		t.Fatal(safe)
+	}
+	long := adapter.CommandMenu{Scope: scope, LanguageCode: "en", Commands: []adapter.CommandMenuEntry{{Name: "long", Description: strings.Repeat("说", 257)}}}
+	if safe := running.SetCommandMenu(t.Context(), long); safe != nil {
+		t.Fatal(safe)
+	}
+	got, safe = running.GetCommandMenu(t.Context(), scope, "en")
+	if safe != nil || len(got) != 1 || got[0].Description != strings.Repeat("说", 255)+"…" {
+		t.Fatalf("long description=%+v %v", got, safe)
 	}
 	before = len(server.MenuRequests())
 	for _, bad := range []adapter.CommandMenu{

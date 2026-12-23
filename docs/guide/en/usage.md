@@ -153,7 +153,7 @@ For manual operation, set `auto_sync_commands=false`, subscribe to `sdk/event.Co
 - `chat_administrators`: provide `ChatID`.
 - `chat_member`: provide `ChatID` and `UserID`.
 
-Empty `LanguageCode` means the default language; otherwise use a two-letter lowercase ISO 639-1 code. Each menu accepts up to 100 entries. Command names contain 1–32 lowercase letters, digits, or underscores; descriptions contain 1–256 characters. Invalid or excessive input returns an error and preserves the last successful menu. `SetMenu` replaces the complete menu at that position. `DeleteMenu` removes that position. Successful replacement transfers ownership of the whole menu to the plugin.
+Empty `LanguageCode` means the default language; otherwise use a two-letter lowercase ISO 639-1 code. Each menu accepts up to 100 entries. Command names contain 1–32 lowercase letters, digits, or underscores; descriptions must not be empty, and those over 256 characters are shortened to the first 255 followed by “…”. Too many entries, overlong names, or other invalid input returns an error and preserves the last successful menu. `SetMenu` replaces the complete menu at that position. `DeleteMenu` removes that position. Successful replacement transfers ownership of the whole menu to the plugin.
 
 When switching from automatic to manual, Core drains in-flight writes, clears according to `clear_commands_on_disable`, then announces readiness. Cleanup failures retain their errors and can be reprocessed with `SyncMenu`. `clear=false` preserves menus until a plugin takes over. First manual startup and manual restarts preserve menus. Leaving a chat deactivates its target; rejoining recreates it. Historical scopes written by external tools need explicit positions for cleanup.
 

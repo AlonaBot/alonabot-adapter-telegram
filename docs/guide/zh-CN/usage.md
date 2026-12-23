@@ -147,7 +147,7 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 - `chat_administrators`：填写 `ChatID`。
 - `chat_member`：填写 `ChatID` 与 `UserID`。
 
-`LanguageCode` 为空表示缺省语言，非空使用两位小写 ISO 639-1。每份菜单最多 100 项，命令名使用 1～32 个小写字母、数字或下划线，说明为 1～256 个字符；超限和无效输入返回错误，保留上次成功菜单。`SetMenu` 整份覆盖指定位置，`DeleteMenu` 删除该位置；成功覆盖会转移整份菜单的插件所有权。
+`LanguageCode` 为空表示缺省语言，非空使用两位小写 ISO 639-1。每份菜单最多 100 项，命令名使用 1～32 个小写字母、数字或下划线，说明不能为空，超过 256 个字符时显示前 255 个字符并加上「…」；条目数或命令名超限、其他无效输入返回错误，保留上次成功菜单。`SetMenu` 整份覆盖指定位置，`DeleteMenu` 删除该位置；成功覆盖会转移整份菜单的插件所有权。
 
 自动转手动时，Core 排空在途写入，按 `clear_commands_on_disable` 清理后通知 ready；清理失败保留错误，可用 `SyncMenu` 重处理。`clear=false` 保留菜单至插件接管，首次手动启动及手动重启保留菜单。机器人离群停用目标，重入后重建。通过外部工具写过的历史 scope 需要明确指定位置后清理。
 
