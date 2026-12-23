@@ -21,6 +21,15 @@ When adding an account in WebUI, **Account settings** verifies the Bot Token and
 
 API calls and file downloads share the instance proxy. Both API and file roots support path prefixes.
 
+### No messages arrive in groups
+
+Telegram bots start in [privacy mode](https://core.telegram.org/bots/features#privacy-mode). In groups they receive only commands addressed to them, such as `/new@your_bot`, and replies to their messages. Other messages, including ones that only mention the bot, may never be delivered, and nothing appears in the Core log.
+
+To chat by mention in groups or let plugins handle ordinary messages, do one of the following:
+
+- Send `/setprivacy` to [@BotFather](https://t.me/botfather), select the bot, choose `Disable`, then remove the bot from the group and add it again.
+- Make the bot a group administrator.
+
 ## Media and message operations
 
 Images, videos, files, and voice accept `https_url`, `inline_base64`, `media_ref`, and `incoming`. Core prepares authorized references for the adapter as platform files or read tokens. Referenced uploads read Core media chunks directly into multipart requests; cancellation and read errors remain in send receipts. Voice is sent separately. Image references with trusted MIME `image/gif`, and inline images starting with `GIF8`, are sent as animations. Both break continuous albums, use a `.gif` upload name and MIME `image/gif`. Other uploads retain their source MIME and filename; unknown MIME uses `application/octet-stream`. HTTPS image URLs pass directly to Telegram.
