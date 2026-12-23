@@ -163,7 +163,8 @@ func readSendRequest(r *http.Request, method string) (Request, error) {
 		if err != nil {
 			return request, err
 		}
-		if part.FileName() != "" {
+		// Telegram 只识别 filename，不识别 RFC 5987 的 filename*。
+		if part.FileName() != "" && !strings.Contains(part.Header.Get("Content-Disposition"), "filename*=") {
 			request.Files[part.FormName()] = content
 			request.FileMetadata[part.FormName()] = FileMetadata{Filename: part.FileName(), ContentType: part.Header.Get("Content-Type")}
 			continue
