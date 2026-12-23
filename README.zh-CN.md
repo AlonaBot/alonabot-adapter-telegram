@@ -29,13 +29,13 @@ AlonaBot 官方 Telegram Bot API 适配器，通过长轮询连接机器人，�
 在 AlonaBot WebUI 的「插件 → 商店」中搜索 `alonabot-adapter-telegram`，一键安装；也可在运行 Core 的机器上执行：
 
 ```fish
-alonabot install alonabot-adapter-telegram
+alonabot plugin install alonabot-adapter-telegram
 ```
 
 也可直接指定官方仓库：
 
 ```fish
-alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
+alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
 此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/agent/zh-CN/development.md)。

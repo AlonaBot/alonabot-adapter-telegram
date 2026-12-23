@@ -29,13 +29,13 @@ The official Telegram Bot API adapter for AlonaBot. Connect your bot through lon
 In AlonaBot WebUI, open **Plugins → Store**, search for `alonabot-adapter-telegram`, and install it. Alternatively, run this on the machine hosting Core:
 
 ```fish
-alonabot install alonabot-adapter-telegram
+alonabot plugin install alonabot-adapter-telegram
 ```
 
 You can also install directly from the official repository:
 
 ```fish
-alonabot install --source AlonaBot/alonabot-adapter-telegram --yes
+alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
 This version requires the matching Core with component protocol 3.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/agent/en/development.md).
