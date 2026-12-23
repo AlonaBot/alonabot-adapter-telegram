@@ -22,7 +22,7 @@
 
 ## 本仓差异
 
-公开入口为 `telegram.go`，实现位于 `internal/telegram/`。保留公共导入路径，生成资源先改生成源再重新生成。
+公开入口为 `telegram.go`，实现位于 `internal/`。保留公共导入路径，生成资源先改生成源再重新生成。
 
 SDK 版本固定在 `go.mod`，由 Dependabot 每天检查并开 `build(deps): 升级 AlonaBot SDK` PR 升级。
 

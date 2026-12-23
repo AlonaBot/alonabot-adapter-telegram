@@ -14,6 +14,6 @@
 
 [Read the current guide](agent/en/development.md#outbound-descriptions-and-read-only-checks).
 
-## Source map
+## Directory layout
 
-[Read the current guide](agent/en/development.md#source-map).
+[Read the current guide](agent/en/development.md#directory-layout).

@@ -6,7 +6,7 @@
 
 ## 职责与依赖边界
 
-`internal/telegram/protocol` 声明平台格式与共享标识，`internal/telegram/inbound` 将平台更新映射为 SDK 事件。入站接收不依赖 HTTP 客户端、权限缓存或宿主交付。实例编排保留回调确认、权限和持久游标处理。
+`internal/protocol` 声明平台格式与共享标识，`internal/inbound` 将平台更新映射为 SDK 事件。入站接收不依赖 HTTP 客户端、权限缓存或宿主交付。实例编排保留回调确认、权限和持久游标处理。
 
 ## 验证与测试
 
@@ -18,10 +18,10 @@
 
 - 「日志用默认 Logger，依赖显式传递」中关于 `cmd/alonabot`、`internal/core` 的要求只约束 Core；本仓使用 SDK 设置的默认 Logger，不为日志新增构造参数或结构字段。
 - 「Core 状态库不写 SQL」只约束 Core。本仓需要存储时经 SDK 的受管 SQLite 或 `sdk/kv`。
-- 「测试提交规则」中 `contracts/wirespec_test.go`、`sdk/` 与 `internal/core/supervisor/` 的条目只约束 Core。本仓提交的测试：`internal/telegram/` 的 `*_test.go`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
+- 「测试提交规则」中 `contracts/wirespec_test.go`、`sdk/` 与 `internal/core/supervisor/` 的条目只约束 Core。本仓提交的测试：`integration/` 的 `*_test.go`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
 - 可调参数、协议与 SDK 接口由 Core 定义，本仓只使用，不另起别名或常量副本。
-- 公开入口是 `telegram.go`，实现位于 `internal/telegram/`，保留公共导入路径。`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
-- 格式补充、组合规则和平台扩展的静态说明与例子放在 `internal/telegram/declarations/` 的多行 JSON 中，经 `go:embed` 和 `encoding/json` 每次装配为独立数据。例子使用结构化 JSON，协议要求的字符串载荷保持原样；损坏的固定资源以包含资源路径和原始错误的 panic 显式失败。Go 保留载荷类型绑定、动态数值与行为校验，标准格式的 Schema 和例子继续取自 SDK `StandardFormats()`。文本、caption、相册限额及其说明从已有 Go 常量填入；资源修改触发 Go 与组件检查。
+- 公开入口是 `telegram.go`，实现位于 `internal/`，保留公共导入路径。`action/`、`event/`、`perm/` 是类型化平台 API、事件与权限；`telegramtest/` 是本地 Bot API 模拟端。
+- 格式补充、组合规则和平台扩展的静态说明与例子放在 `internal/outbound/declarations/` 的多行 JSON 中，经 `go:embed` 和 `encoding/json` 每次装配为独立数据。例子使用结构化 JSON，协议要求的字符串载荷保持原样；损坏的固定资源以包含资源路径和原始错误的 panic 显式失败。Go 保留载荷类型绑定、动态数值与行为校验，标准格式的 Schema 和例子继续取自 SDK `StandardFormats()`。文本、caption、相册限额及其说明从已有 Go 常量填入；资源修改触发 Go 与组件检查。
 - 检查命令以[开发指南](development.md)为准。
 
 <a id="风格基线"></a>

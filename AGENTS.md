@@ -4,7 +4,7 @@
 
 本仓是 AlonaBot 官方 Telegram Bot API Adapter，通过长轮询接入 Telegram，提供媒体、类型化动作与事件、分作用域的命令菜单；组件声明位于 `plugin.yaml`，角色为 `adapter`，平台标识为 `telegram`。
 
-本仓维护 AlonaBot 的 Telegram Adapter，公开入口是 `telegram.go`，实现位于 `internal/telegram/`。SDK、协议与 Core 在 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，安装与通用使用文档在[文档站](https://github.com/AlonaBot/alonabot.github.io)。
+本仓维护 AlonaBot 的 Telegram Adapter，公开入口是 `telegram.go`，实现位于 `internal/`。SDK、协议与 Core 在 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，安装与通用使用文档在[文档站](https://github.com/AlonaBot/alonabot.github.io)。
 
 ## 硬规则
 

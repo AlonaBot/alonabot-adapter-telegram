@@ -14,6 +14,6 @@
 
 [阅读新位置](agent/zh-CN/development.md#出站描述与只读预检).
 
-## 源码导航
+## 目录结构
 
-[阅读新位置](agent/zh-CN/development.md#源码导航).
+[阅读新位置](agent/zh-CN/development.md#目录结构).

@@ -1,5 +1,7 @@
-github.com/AlonaBot/AlonaBot v0.6.2-0.20261219142233-8c98efbf2c25 h1:I06wwAWeN/IBMC0lDSEyJigaSOZBa7qOGP83NYKfbX0=
-github.com/AlonaBot/AlonaBot v0.6.2-0.20261219142233-8c98efbf2c25/go.mod h1:/5qxoxsMNbaIIQ2gDFjGQaSSeCg1RInJlkqO5C6eRQg=
+github.com/AlonaBot/AlonaBot v0.6.2-0.20261222152123-4843e34198b4 h1:aZVtojRnfN9NWsXhuMKbQWNwNbG9uWH4cWfEg03gf1U=
+github.com/AlonaBot/AlonaBot v0.6.2-0.20261222152123-4843e34198b4/go.mod h1:BKpZiJdZM/VtJxTgZST/YC1fW7iIcInFhhA2bB7lcNA=
+github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
+github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=

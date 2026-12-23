@@ -17,7 +17,7 @@ description: 为 Telegram Adapter 的变更选择检查、决定哪些测试提�
 
 ## 哪些测试提交
 
-- **提交**：覆盖真实入口的集成测试。本仓：`internal/telegram/` 的 `*_test.go`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
+- **提交**：覆盖真实入口的集成测试。本仓：`integration/`，通过公开入口驱动真实 Adapter 与 `telegramtest/` 模拟端。
 - **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试；多列时在 PR 正文写明理由。
 - **不提交**：单元测试、边界穷举、回归复现、临时测试和 SDK 边界检查，写在包目录下的 `*_local_test.go` 中（已被 `.gitignore` 忽略）。不属于任何 Go 包的一次性脚本放在 `tmp/test/`。
 - 同类情况合并成表驱动测试；不为 getter、构造函数或显而易见的分支写测试，不为测试导出私有符号。
