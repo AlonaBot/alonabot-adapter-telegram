@@ -59,7 +59,7 @@ end
 alonabot check .
 ```
 
-直接维护本仓的声明和账号页资源。根包嵌入 `plugin.yaml`、`adapter_config_schema.json`、`i18n/`、`assets/`，通过 `component.FromFS` 提供给 SDK。用配套 CLI 执行 `alonabot build .` 或 `alonabot pack .` 时，CLI 注入的工程资源优先，并由 CLI 生成供 Core 管理的启动入口。
+直接维护本仓的声明。根包嵌入 `plugin.yaml`、`adapter_config_schema.json`、`assets/`，通过 `component.FromFS` 提供给 SDK。用配套 CLI 执行 `alonabot build .` 或 `alonabot pack .` 时，CLI 注入的工程资源优先，并由 CLI 生成供 Core 管理的启动入口。
 
 文档和 GitHub 元数据检查改动链接、YAML、脚本及 `git diff --check`。CI 的 Repository 比较事件 base SHA 与 HEAD；纯文档改动跳过 Go 检查。PR 记录实际命令、平台、失败与未运行项。
 
@@ -78,7 +78,7 @@ alonabot check .
 ## 目录结构
 
 - `telegram.go` 提供公开入口 `New()`，`cmd/alonabot-adapter-telegram/` 启动独立程序，`plugin.yaml` 声明组件身份与打包信息。
-- `internal/instance/` 管理注册、账号页、启停、长轮询、游标、动作和权限缓存，可调用其余四层。
+- `internal/instance/` 管理注册、启停、长轮询、游标、动作和权限缓存，可调用其余四层。
 - `internal/inbound/` 将更新和按钮回调转换为事件，五层中只依赖 `protocol`。
 - `internal/outbound/` 解析目标、预检和渲染消息、执行发送与编辑删除并生成回执，可依赖 `client` 和 `protocol`。会话类型由实例提供。
 - `internal/client/` 处理请求、鉴权、脱敏和文件传输，五层中只依赖 `protocol`。

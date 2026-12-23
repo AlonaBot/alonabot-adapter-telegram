@@ -46,7 +46,7 @@ Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegra
 
 ## Configuration
 
-After installation, add a Telegram account in Core and enter its Bot Token. When adding an account in WebUI, open **Account settings** to verify the token, confirm the bot's name and username, then save.
+After installation, add a Telegram account in Core and enter its Bot Token.
 
 Instance settings are defined in [adapter_config_schema.json](adapter_config_schema.json):
 
