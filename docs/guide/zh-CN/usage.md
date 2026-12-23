@@ -86,13 +86,27 @@ Telegram 机器人默认开启[隐私模式](https://core.telegram.org/bots/feat
 
 ### 富消息格式与组合
 
-单发和相册中的视频均设置 `supports_streaming=true`，边下载边播放。
+单发和相册中的视频均设置 `supports_streaming=true`，边下载边播放。上传 MP4、MOV 时，适配器会先读取文件中的宽高和时长一并提交，因此索引位于文件末尾的视频会从 Core 读取两遍；其他格式和直接提交的 HTTPS 地址由 Telegram 识别。
 
 出站描述声明支持 `text`、`markdown`、`image`、`video`、`voice`、`file`、`mention`、`quote`、`buttons`，`forward` 为 `unsupported`。文本与相邻提及合并后最多 4096 个 UTF-16 码元，媒体 caption 最多 1024 个 UTF-16 码元。按钮 label 须非空并完整保留；描述未声明 label 长度上限。回调 token 的 64 字节限制由发送时校验。
 
 - `telegram.album`：连续图片和视频按最多 10 项分组，单项单独发送；GIF 动画和语音切断相册。
 - `telegram.reply_first`：一条逻辑消息最多一个引用，归首次物理投递，引用须属于同一聊天。
 - `telegram.buttons_last`：一条逻辑消息最多一个键盘，归末次物理投递；末次相册需要追加承载按钮的正文。
+- `telegram.html_caption`：`telegram.html` 紧跟在媒体后面时作为该次投递的说明，相册挂在首项，此时媒体不能再带自己的 caption；其他位置单独发送一条消息。
+
+需要折叠引用、剧透或富文本说明时，用公开 `message` 包的 `HTML`（与 SDK 同名，导入时取别名）：
+
+```go
+import tgmessage "github.com/AlonaBot/alonabot-adapter-telegram/message"
+
+c.Send(message.Chain{
+    message.VideoURL("https://example.com/clip.mp4"),
+    tgmessage.HTML("<b>标题</b>\n<blockquote expandable>很长的正文</blockquote>"),
+})
+```
+
+内容按 [Telegram HTML](https://core.telegram.org/bots/api#html-style) 原样提交，标签和长度由 Telegram 校验；外部文字先用 `html.EscapeString` 转义。`c.Edit` 同样接受 `HTML`。发往其他平台返回 `UNSUPPORTED`。
 
 Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 

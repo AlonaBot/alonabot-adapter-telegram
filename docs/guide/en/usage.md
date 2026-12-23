@@ -86,13 +86,27 @@ Images, videos, files, and voice accept `https_url`, `inline_base64`, `media_ref
 
 ### Rich message formats and combinations
 
-Videos set `supports_streaming=true` both individually and in albums, so clients can play them while downloading.
+Videos set `supports_streaming=true` both individually and in albums, so clients can play them while downloading. For MP4 and MOV uploads, the adapter first reads the width, height, and duration from the file and submits them, so a video with its index at the end is read from Core twice. Telegram inspects other formats and HTTPS URLs itself.
 
 Outbound descriptions declare `text`, `markdown`, `image`, `video`, `voice`, `file`, `mention`, `quote`, and `buttons` supported; `forward` is `unsupported`. Merged adjacent text and mentions allow up to 4096 UTF-16 code units; media captions allow 1024. Button labels must be nonempty and are preserved in full; no label length limit is declared. Sending validates the separate 64-byte callback token limit.
 
 - `telegram.album`: consecutive images and videos form groups of at most 10; single items are sent separately. GIF animations and voice break albums.
 - `telegram.reply_first`: a logical message allows one quote, applied to the first physical delivery and referring to the same chat.
 - `telegram.buttons_last`: a logical message allows one keyboard, applied to the last physical delivery. Add text to carry buttons after a final album.
+- `telegram.html_caption`: `telegram.html` directly after media becomes the caption of that delivery, on the first item of an album. That media must not set its own caption. In any other position it is sent as a separate message.
+
+For expandable quotes, spoilers, or formatted captions, use `HTML` from the public `message` package. Import it under an alias because the SDK package has the same name:
+
+```go
+import tgmessage "github.com/AlonaBot/alonabot-adapter-telegram/message"
+
+c.Send(message.Chain{
+    message.VideoURL("https://example.com/clip.mp4"),
+    tgmessage.HTML("<b>Title</b>\n<blockquote expandable>Long text</blockquote>"),
+})
+```
+
+The content is submitted as [Telegram HTML](https://core.telegram.org/bots/api#html-style); Telegram validates tags and length. Escape external text with `html.EscapeString`. `c.Edit` also accepts `HTML`. Other platforms return `UNSUPPORTED`.
 
 The Agent `send_message` tool accepts “album → text → buttons”:
 

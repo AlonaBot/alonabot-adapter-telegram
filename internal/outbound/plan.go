@@ -7,6 +7,7 @@ import (
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/client"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/telegramtext"
+	"github.com/AlonaBot/alonabot-adapter-telegram/message"
 )
 
 const maxAlbumMedia = 10 // MESSAGE-MODEL §6.2：连续图片、视频每组最多十项。
@@ -16,7 +17,8 @@ type sendOperation struct {
 	method         string
 	params         map[string]any
 	uploads        []client.Upload
-	segmentIndexes []uint32 // 输入链中从零开始的下标，升序排列，含归本次投递的引用或按钮。
+	videos         []videoUpload // uploads 中的视频，发送前补充宽高和时长。
+	segmentIndexes []uint32      // 输入链中从零开始的下标，升序排列，含归本次投递的引用或按钮。
 }
 
 // sendPlan 按输入顺序保存非空投递列表，供 Send 依次执行并记录分项回执。
@@ -37,7 +39,8 @@ type sendTopology struct {
 
 // sendGroup 用非空半开区间标记 content 中归同一次投递的连续片段。
 type sendGroup struct {
-	start, end int // content[start:end]，引用和按钮由 buildSendPlan 另行归属。
+	start, end int  // content[start:end]，引用和按钮由 buildSendPlan 另行归属。
+	caption    bool // content[end] 是这组媒体的 HTML 说明。
 }
 
 func planTopology(target Target, chain msg.Chain) (*sendTopology, *errcode.Error) {
@@ -98,6 +101,13 @@ func planTopology(target Target, chain msg.Chain) (*sendTopology, *errcode.Error
 			}
 			content = append(content, text)
 			indexes = append(indexes, uint32(index))
+		case msg.ExtensionSegment:
+			// 协议内容在此解码，后续只处理 HTML 载荷。
+			if _, err := message.HTMLDef.Decode(data); err != nil {
+				return nil, InvalidPlan(err.Error())
+			}
+			content = append(content, data)
+			indexes = append(indexes, uint32(index))
 		case msg.TextSegment, msg.MentionSegment, msg.ImageSegment, msg.VideoSegment, msg.FileSegment, msg.VoiceSegment:
 			content = append(content, segment)
 			indexes = append(indexes, uint32(index))
@@ -131,7 +141,17 @@ func planTopology(target Target, chain msg.Chain) (*sendTopology, *errcode.Error
 				uncertain = uncertain || lastUncertain
 			}
 		}
-		topology.groups = append(topology.groups, sendGroup{start: start, end: end})
+		group := sendGroup{start: start, end: end}
+		if !isText(content[start]) && !isHTML(content[start]) && end < len(content) && isHTML(content[end]) {
+			for _, media := range content[start:end] {
+				if _, caption := mediaSource(media); caption != "" {
+					return nil, InvalidPlan(htmlRule + ": media followed by telegram.html must not set its own caption")
+				}
+			}
+			group.caption = true
+			end++
+		}
+		topology.groups = append(topology.groups, group)
 		topology.unknown = topology.unknown || uncertain
 		lastUncertain = uncertain
 		start = end
@@ -160,14 +180,18 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	for _, group := range topology.groups {
 		start, end := group.start, group.end
 		var operation sendOperation
-		if isText(content[start]) {
+		switch {
+		case isText(content[start]):
 			rendered, err := renderText(content[start:end])
 			if err != nil {
 				return nil, err
 			}
 			operation.method = "sendMessage"
 			operation.params = rendered
-		} else {
+		case isHTML(content[start]):
+			operation.method = "sendMessage"
+			operation.params = map[string]any{"text": htmlText(content[start]), "parse_mode": parseModeHTML}
+		default:
 			var media []map[string]any
 			for index := start; index < end; index++ {
 				rendered, upload, err := renderMedia(content[index], indexes[index])
@@ -177,7 +201,13 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 				media = append(media, rendered)
 				if upload != nil {
 					operation.uploads = append(operation.uploads, *upload)
+					if rendered["type"] == "video" {
+						operation.videos = append(operation.videos, videoUpload{upload: *upload, params: rendered})
+					}
 				}
+			}
+			if group.caption {
+				media[0]["caption"], media[0]["parse_mode"] = htmlText(content[end]), parseModeHTML
 			}
 			if len(media) > 1 {
 				operation.method = "sendMediaGroup"
@@ -199,6 +229,9 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 		}
 		for key, value := range common {
 			operation.params[key] = value
+		}
+		if group.caption {
+			end++
 		}
 		operation.segmentIndexes = slices.Clone(indexes[start:end])
 		plan.operations = append(plan.operations, operation)
@@ -225,6 +258,16 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 		slices.Sort(plan.operations[index].segmentIndexes)
 	}
 	return plan, nil
+}
+
+const parseModeHTML = "HTML" // Bot API 的 parse_mode 值。
+
+func isHTML(s msg.Segment) bool { _, ok := s.(msg.ExtensionSegment); return ok }
+
+// htmlText 读取 planTopology 已确认可解码的 HTML 片段。
+func htmlText(s msg.Segment) string {
+	payload, _ := message.HTMLDef.Decode(s)
+	return payload.Text
 }
 
 func isText(s msg.Segment) bool {

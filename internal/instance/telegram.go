@@ -23,6 +23,7 @@ import (
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/client"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/outbound"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/protocol"
+	"github.com/AlonaBot/alonabot-adapter-telegram/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
@@ -63,6 +64,7 @@ func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
 		Actions(actionBindings()...).
 		Events(event.ForumTopicCreated, event.ForumTopicEdited, event.ForumTopicClosed, event.ForumTopicReopened,
 			event.MessagePinned, event.ChatTitleChanged, event.ChatMigrated).
+		Messages(message.HTMLDef.Directions(false, true)).
 		Support(msg.StandardText.Key(), text).
 		Support(msg.StandardMarkdown.Key(), text).
 		Support(msg.StandardMention.Key(), adapter.FormatPolicy{}).

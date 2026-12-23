@@ -8,6 +8,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/client"
+	"github.com/AlonaBot/alonabot-adapter-telegram/message"
 )
 
 const editCapability = "message.edit"
@@ -43,9 +44,9 @@ func (s *Sender) Edit(ctx context.Context, to string, platformMessageID string, 
 	result.CapabilitiesUsed = append(result.CapabilitiesUsed, usedCapability(editCapability))
 
 	// 2. 提交唯一一次请求，沿用发送的明确拒绝和未知结果分类。
-	var message sentMessage
-	err := s.client.Call(ctx, "editMessageText", params, &message)
-	if err == nil && message.ID == nil {
+	var edited sentMessage
+	err := s.client.Call(ctx, "editMessageText", params, &edited)
+	if err == nil && edited.ID == nil {
 		err = errors.New("telegram message has no message_id")
 	}
 	if err != nil {
@@ -74,12 +75,12 @@ func buildEditParams(chatID int64, platformMessageID string, chain msg.Chain) (m
 		return nil, InvalidPlan("telegram edit requires a decimal message ID")
 	}
 
-	// 2. 仅接受一段文本与可选按钮，复用发送渲染。
+	// 2. 仅接受一段文本或 HTML 与可选按钮，复用发送渲染。
 	var text msg.Segment
 	var markup map[string]any
 	for _, segment := range chain {
 		switch data := segment.(type) {
-		case msg.TextSegment:
+		case msg.TextSegment, msg.ExtensionSegment:
 			if text != nil {
 				return nil, InvalidPlan("edit chain requires exactly one text segment")
 			}
@@ -100,9 +101,18 @@ func buildEditParams(chatID int64, platformMessageID string, chain msg.Chain) (m
 	if text == nil {
 		return nil, InvalidPlan("edit chain requires exactly one text segment")
 	}
-	params, safe := renderText(msg.Chain{text})
-	if safe != nil {
-		return nil, safe
+	var params map[string]any
+	if isHTML(text) {
+		payload, err := message.HTMLDef.Decode(text)
+		if err != nil {
+			return nil, InvalidPlan(err.Error())
+		}
+		params = map[string]any{"text": payload.Text, "parse_mode": parseModeHTML}
+	} else {
+		var safe *errcode.Error
+		if params, safe = renderText(msg.Chain{text}); safe != nil {
+			return nil, safe
+		}
 	}
 	params["chat_id"], params["message_id"] = chatID, messageID
 	if markup != nil {
