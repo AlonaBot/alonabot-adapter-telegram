@@ -260,7 +260,7 @@ func (n Normalizer) messageSession(m *protocol.Message) string {
 // 引用快照共用此入口；其 toMe 由调用方丢弃，嵌套 Reply 的正文也不递归展开。
 func (n Normalizer) messageChain(received *protocol.Message) (msg.Chain, bool, error) {
 	// 1. 归一化文本实体并识别提及；无 text 时使用 caption 及其实体。
-	chain := msg.Chain{}
+	var chain msg.Chain // 没有可映射内容时保持 nil；Core 会拒绝非 nil 的空链。
 	text, entities := received.Text, received.Entities
 	if text == nil {
 		text, entities = received.Caption, received.CaptionEntities
