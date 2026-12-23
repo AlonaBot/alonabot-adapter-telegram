@@ -83,6 +83,9 @@ func (c *recordingCore) ReportFailure(_ context.Context, e *errcode.Error) error
 	return nil
 }
 
+// ReportConnection 忽略连接状态，由接收结果判断是否恢复。
+func (c *recordingCore) ReportConnection(context.Context, *errcode.Error) error { return nil }
+
 // ReadMedia 拒绝接收 fixture 未配置的出站媒体请求。
 func (c *recordingCore) ReadMedia(context.Context, string, uint64, uint32) ([]byte, uint64, bool, error) {
 	return nil, 0, false, &sdk.Error{Code: errcode.Unsupported, Message: "outbound media is not configured in this receiving fixture"}

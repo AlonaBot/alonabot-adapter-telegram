@@ -12,6 +12,7 @@ import (
 	platform "github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/component"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
 )
@@ -25,6 +26,9 @@ type recordingCore struct {
 	saved   chan struct{}
 	onSave  func(cursor)
 }
+
+// ReportConnection 忽略连接状态，由接收结果判断是否恢复。
+func (c *recordingCore) ReportConnection(context.Context, *errcode.Error) error { return nil }
 
 // SaveCursor 记录持久化内容后通知等待中的测试。
 func (c *recordingCore) SaveCursor(_ context.Context, raw []byte) error {

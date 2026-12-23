@@ -4,7 +4,7 @@ go 1.27.1
 
 tool google.golang.org/protobuf/cmd/protoc-gen-go
 
-require github.com/AlonaBot/AlonaBot v0.6.2-0.20261222152123-4843e34198b4
+require github.com/AlonaBot/AlonaBot v0.6.2-0.20261223000639-8baa643ae37b
 
 require (
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
