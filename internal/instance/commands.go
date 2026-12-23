@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	menuapi "github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/outbound"
@@ -19,12 +19,12 @@ const (
 	maxCommandDescriptionRunes = 256
 )
 
-var _ adapter.CommandMenuController = (*instance)(nil)
+var _ menuapi.Controller = (*instance)(nil)
 
 // CommandMenuConfig 上报已解析的实例配置；模式、所有权和串行执行由 Core 管理。
-func (i *instance) CommandMenuConfig() adapter.CommandMenuConfig { return i.commandConfig }
+func (i *instance) CommandMenuConfig() menuapi.Config { return i.commandConfig }
 
-func (i *instance) commandMenuParams(scope adapter.CommandMenuScope, language string) (map[string]any, *errcode.Error) {
+func (i *instance) commandMenuParams(scope menuapi.Scope, language string) (map[string]any, *errcode.Error) {
 	position := map[string]any{"type": scope.Type}
 	switch scope.Type {
 	case "default":
@@ -62,7 +62,7 @@ type botCommand struct {
 }
 
 // SetCommandMenu 在首个请求前验证整份菜单；空集合也按原位置整份覆盖。
-func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu) *errcode.Error {
+func (i *instance) SetCommandMenu(ctx context.Context, menu menuapi.Spec) *errcode.Error {
 	// 1. 完整验证菜单，确保后续条目失败时平台仍保留原菜单。
 	params, safe := i.commandMenuParams(menu.Scope, menu.LanguageCode)
 	if safe != nil {
@@ -113,7 +113,7 @@ func (i *instance) SetCommandMenu(ctx context.Context, menu adapter.CommandMenu)
 }
 
 // GetCommandMenu 读取指定 scope 和语言的完整当前菜单。
-func (i *instance) GetCommandMenu(ctx context.Context, scope adapter.CommandMenuScope, languageCode string) ([]adapter.CommandMenuEntry, *errcode.Error) {
+func (i *instance) GetCommandMenu(ctx context.Context, scope menuapi.Scope, languageCode string) ([]menuapi.Item, *errcode.Error) {
 	params, safe := i.commandMenuParams(scope, languageCode)
 	if safe != nil {
 		return nil, safe
@@ -125,15 +125,15 @@ func (i *instance) GetCommandMenu(ctx context.Context, scope adapter.CommandMenu
 	if commands == nil {
 		return nil, i.client.SendError(ctx, errors.New("telegram getMyCommands result is not an array"))
 	}
-	result := make([]adapter.CommandMenuEntry, 0, len(commands))
+	result := make([]menuapi.Item, 0, len(commands))
 	for _, command := range commands {
-		result = append(result, adapter.CommandMenuEntry{Name: command.Name, Description: command.Description})
+		result = append(result, menuapi.Item{Name: command.Name, Description: command.Description})
 	}
 	return result, nil
 }
 
 // DeleteCommandMenu 只删除显式位置，错误交给 Core 保留及重处理。
-func (i *instance) DeleteCommandMenu(ctx context.Context, scope adapter.CommandMenuScope, languageCode string) *errcode.Error {
+func (i *instance) DeleteCommandMenu(ctx context.Context, scope menuapi.Scope, languageCode string) *errcode.Error {
 	params, safe := i.commandMenuParams(scope, languageCode)
 	if safe != nil {
 		return safe

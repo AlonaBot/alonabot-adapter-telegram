@@ -59,7 +59,7 @@ var (
 )
 
 // PinChatMessageRef 置顶消息句柄所指消息，忽略 params 中可能带有的 MessageID。
-func PinChatMessageRef(c platform.Caller, ref string, params PinChatMessageParams) (bool, error) {
+func PinChatMessageRef(c adapter.Caller, ref string, params PinChatMessageParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err
@@ -69,7 +69,7 @@ func PinChatMessageRef(c platform.Caller, ref string, params PinChatMessageParam
 }
 
 // UnpinChatMessageRef 取消指定消息句柄的置顶。取消最近一条时直接调用 UnpinChatMessage，留空 MessageID。
-func UnpinChatMessageRef(c platform.Caller, ref string, params UnpinChatMessageParams) (bool, error) {
+func UnpinChatMessageRef(c adapter.Caller, ref string, params UnpinChatMessageParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err
@@ -79,7 +79,7 @@ func UnpinChatMessageRef(c platform.Caller, ref string, params UnpinChatMessageP
 }
 
 // SetMessageReactionRef 为消息句柄所指消息设置回应，空列表表示清除。
-func SetMessageReactionRef(c platform.Caller, ref string, params SetMessageReactionParams) (bool, error) {
+func SetMessageReactionRef(c adapter.Caller, ref string, params SetMessageReactionParams) (bool, error) {
 	to, id, err := msg.ParseRef(ref)
 	if err != nil {
 		return false, err

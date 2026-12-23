@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	menuapi "github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	telegram "github.com/AlonaBot/alonabot-adapter-telegram"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -20,11 +21,11 @@ func TestCommandMenu(t *testing.T) {
 	if config := running.CommandMenuConfig(); !config.AutoSyncCommands || !config.ClearCommandsOnDisable {
 		t.Fatalf("defaults=%+v", config)
 	}
-	scopes := []adapter.CommandMenuScope{{Type: "chat", ChatID: "group:-9"}, {Type: "chat_administrators", ChatID: "group:-9"}, {Type: "chat_member", ChatID: "group:-9", UserID: "7"}}
+	scopes := []menuapi.Scope{{Type: "chat", ChatID: "group:-9"}, {Type: "chat_administrators", ChatID: "group:-9"}, {Type: "chat_member", ChatID: "group:-9", UserID: "7"}}
 	for _, scope := range scopes {
 		for _, language := range []string{"", "en", "zh"} {
-			want := []adapter.CommandMenuEntry{{Name: "help", Description: "Help " + string(scope.Type) + language}}
-			if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: scope, LanguageCode: language, Commands: want}); safe != nil {
+			want := []menuapi.Item{{Name: "help", Description: "Help " + string(scope.Type) + language}}
+			if safe := running.SetCommandMenu(t.Context(), menuapi.Spec{Scope: scope, LanguageCode: language, Commands: want}); safe != nil {
 				t.Fatal(safe)
 			}
 			got, safe := running.GetCommandMenu(t.Context(), scope, language)
@@ -34,16 +35,16 @@ func TestCommandMenu(t *testing.T) {
 		}
 	}
 	scope := scopes[0]
-	commands := make([]adapter.CommandMenuEntry, 100)
+	commands := make([]menuapi.Item, 100)
 	for n := range commands {
-		commands[n] = adapter.CommandMenuEntry{Name: fmt.Sprintf("cmd%d", n), Description: "Description"}
+		commands[n] = menuapi.Item{Name: fmt.Sprintf("cmd%d", n), Description: "Description"}
 	}
-	menu := adapter.CommandMenu{Scope: scope, LanguageCode: "en", Commands: commands}
+	menu := menuapi.Spec{Scope: scope, LanguageCode: "en", Commands: commands}
 	if safe := running.SetCommandMenu(t.Context(), menu); safe != nil {
 		t.Fatal(safe)
 	}
 	before := len(server.MenuRequests())
-	menu.Commands = append(menu.Commands, adapter.CommandMenuEntry{Name: "overflow", Description: "Overflow"})
+	menu.Commands = append(menu.Commands, menuapi.Item{Name: "overflow", Description: "Overflow"})
 	if safe := running.SetCommandMenu(t.Context(), menu); safe == nil || safe.Code != errcode.InvalidArgument {
 		t.Fatalf("101=%v", safe)
 	}
@@ -56,7 +57,7 @@ func TestCommandMenu(t *testing.T) {
 	}
 	nth := server.Calls("setMyCommands") + 1
 	server.FailMethod("setMyCommands", nth, 400, "invalid commands from platform")
-	if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: scope, LanguageCode: "en"}); safe == nil || safe.Code != errcode.InvalidArgument {
+	if safe := running.SetCommandMenu(t.Context(), menuapi.Spec{Scope: scope, LanguageCode: "en"}); safe == nil || safe.Code != errcode.InvalidArgument {
 		t.Fatalf("platform error=%v", safe)
 	}
 	got, safe = running.GetCommandMenu(t.Context(), scope, "en")
@@ -64,7 +65,7 @@ func TestCommandMenu(t *testing.T) {
 		t.Fatal("failed set replaced menu")
 	}
 	server.Drop("setMyCommands", server.Calls("setMyCommands")+1)
-	if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: scope, LanguageCode: "en"}); safe == nil {
+	if safe := running.SetCommandMenu(t.Context(), menuapi.Spec{Scope: scope, LanguageCode: "en"}); safe == nil {
 		t.Fatal("unknown set was accepted")
 	}
 	if safe := running.DeleteCommandMenu(t.Context(), scope, "en"); safe != nil {
@@ -82,10 +83,10 @@ func TestCommandMenu(t *testing.T) {
 	if safe != nil || len(other) != 1 {
 		t.Fatalf("scope isolation=%+v %v", other, safe)
 	}
-	if safe := running.SetCommandMenu(t.Context(), adapter.CommandMenu{Scope: adapter.CommandMenuScope{Type: "default"}}); safe != nil {
+	if safe := running.SetCommandMenu(t.Context(), menuapi.Spec{Scope: menuapi.Scope{Type: "default"}}); safe != nil {
 		t.Fatal(safe)
 	}
-	long := adapter.CommandMenu{Scope: scope, LanguageCode: "en", Commands: []adapter.CommandMenuEntry{{Name: "long", Description: strings.Repeat("说", 257)}}}
+	long := menuapi.Spec{Scope: scope, LanguageCode: "en", Commands: []menuapi.Item{{Name: "long", Description: strings.Repeat("说", 257)}}}
 	if safe := running.SetCommandMenu(t.Context(), long); safe != nil {
 		t.Fatal(safe)
 	}
@@ -94,12 +95,12 @@ func TestCommandMenu(t *testing.T) {
 		t.Fatalf("long description=%+v %v", got, safe)
 	}
 	before = len(server.MenuRequests())
-	for _, bad := range []adapter.CommandMenu{
+	for _, bad := range []menuapi.Spec{
 		{Scope: scope, LanguageCode: "en-US"},
-		{Scope: adapter.CommandMenuScope{Type: "chat_member", ChatID: "group:-9"}},
-		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "Bad", Description: "Description"}}},
-		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "good", Description: ""}}},
-		{Scope: scope, Commands: []adapter.CommandMenuEntry{{Name: "good", Description: "a"}, {Name: "good", Description: "b"}}},
+		{Scope: menuapi.Scope{Type: "chat_member", ChatID: "group:-9"}},
+		{Scope: scope, Commands: []menuapi.Item{{Name: "Bad", Description: "Description"}}},
+		{Scope: scope, Commands: []menuapi.Item{{Name: "good", Description: ""}}},
+		{Scope: scope, Commands: []menuapi.Item{{Name: "good", Description: "a"}, {Name: "good", Description: "b"}}},
 	} {
 		if safe := running.SetCommandMenu(t.Context(), bad); safe == nil {
 			t.Fatalf("invalid menu=%+v", bad)

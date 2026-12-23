@@ -69,7 +69,7 @@ alonabot check .
 
 `Registry()` 根据实例的类型化发送方法推导标准格式，`formats.json` 提供来源策略，文本限额取自 `outbound.MaxTextUTF16`；基础 Schema、例子与标准说明由 SDK 维护。平台文本拼接、媒体 caption、GIF、文件名、引用与按钮规则在 `combinations.json` 中提供，装配时从已有 Go 常量填入 `{max_caption_utf16}` 和 `{max_album_media}`。每次调用都重新解析资源并创建独立注册表；损坏资源以包含路径和原始 JSON 错误的 panic 在注册前失败。
 
-泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendPlan` 规划物理操作，`Send` 执行计划并汇总回执；本仓当前没有出站消息扩展声明。适配器用 `registrar.HTTP(method, path).Handle(handler)` 登记账号检查路由及 `web.PageInstanceConfig` 页面，页面元数据在 `Handle` 前设置。路由绑定同一适配器的实例集合，并要求 Core 管理会话认证。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
+泛型 `adapter.Registry[*Instance]` 冻结格式、能力、动作、事件和权限声明。实例通过 `SendPlan` 规划物理操作，`Send` 执行计划并汇总回执。`Registry()` 通过 `message.HTMLDef.Directions(false, true)` 登记仅发送的 HTML 片段。实例启动时通过 `getMe` 验证账号，随后检查 Webhook 是否与长轮询冲突。新增回归放在已忽略的 `*_local_test.go`；正式门禁使用 `GOWORK=off` 与 `go.mod` 锁定 SDK。
 
 实例通过 `Registry.WithCheck` 登记只读检查。`plan.go` 的 `planTopology` 负责目标、引用、键盘位置与连续媒体分组，`CheckMessage` 与 `SendPlan` 共用；文本、caption、来源和标签校验同样复用。预检读取 Core 已授权的原始 `MediaRef`/`Incoming` 及可信 MIME，接受未签发的选项按钮，不进入上传或最终按钮渲染。Core 在正式发送前将通用 Markdown 转为文本实体。SDK 传给组合预检的原始 Markdown 和临时草稿复用 Core 的渲染器，出站文本和草稿共用 Telegram 实体映射。
 

@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
@@ -88,12 +87,12 @@ func (c *recordingCore) ReportConnection(context.Context, *errcode.Error) error 
 
 // ReadMedia 拒绝接收 fixture 未配置的出站媒体请求。
 func (c *recordingCore) ReadMedia(context.Context, string, uint64, uint32) ([]byte, uint64, bool, error) {
-	return nil, 0, false, &sdk.Error{Code: errcode.Unsupported, Message: "outbound media is not configured in this receiving fixture"}
+	return nil, 0, false, &errcode.Error{Code: errcode.Unsupported, Message: "outbound media is not configured in this receiving fixture"}
 }
 
 // MediaURL 拒绝接收 fixture 未配置的媒体授权地址请求。
 func (c *recordingCore) MediaURL(context.Context, string, string) (string, time.Time, error) {
-	return "", time.Time{}, &sdk.Error{Code: errcode.Unsupported, Message: "media URL is not configured in this receiving fixture"}
+	return "", time.Time{}, &errcode.Error{Code: errcode.Unsupported, Message: "media URL is not configured in this receiving fixture"}
 }
 
 // setDefaultLogger 在清理时恢复默认 Logger 及被 slog.SetDefault 修改的 log 输出与标志。
@@ -188,7 +187,7 @@ func TestReceiveLifecycle(t *testing.T) {
 	}
 	server.SetWebhook("https://example.test/hook")
 	_, err = a.Start(adapter.NewContext(context.Background(), request, newRecordingCore()))
-	var public *sdk.Error
+	var public *errcode.Error
 	if !errors.As(err, &public) || public.Code != errcode.FailedPrecondition {
 		t.Fatalf("webhook error: %v", err)
 	}
@@ -434,7 +433,7 @@ func TestDirectProxyModeIgnoresEnvironment(t *testing.T) {
 	if inst != nil {
 		registerStop(t, inst)
 	}
-	var public *sdk.Error
+	var public *errcode.Error
 	if !errors.As(err, &public) || public.Code != errcode.Unavailable {
 		t.Fatalf("Start error = %v, want UNAVAILABLE", err)
 	}

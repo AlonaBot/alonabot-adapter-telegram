@@ -5,6 +5,7 @@ import (
 	"time"
 
 	platform "github.com/AlonaBot/AlonaBot/sdk/action"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
@@ -43,7 +44,7 @@ func Typing(ctx context.Context, to string) error {
 	}
 }
 
-// StreamDraft 随输入更新同一 DraftID；关闭 updates 后将最后内容经 send.Send 及出站 Hook 正式发送。
+// StreamDraft 随输入更新同一 DraftID；关闭 updates 后将最后内容经 send.To 及出站 Hook 正式发送。
 // opts 仅用于最终发送；未收到输入或 ctx 取消时保留原因，已经发布的草稿由 Telegram 到期清理。
 func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUpdate, opts ...sendapi.Options) (*msg.SendResult, error) {
 	// 1. 创建动作客户端并记录最后一次成功发布的草稿，供输入关闭后正式发送。
@@ -64,7 +65,7 @@ func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUp
 				if last == nil {
 					return nil, errcode.InvalidArgument.New("draft stream has no updates")
 				}
-				return sendapi.Send(ctx, to, last, opts...)
+				return sendapi.To(ctx, to, last, opts...)
 			}
 			if err := publishDraft(client, draftID, update); err != nil {
 				return nil, err
@@ -79,7 +80,7 @@ func StreamDraft(ctx context.Context, to, draftID string, updates <-chan DraftUp
 }
 
 // publishDraft 渲染草稿预览，当前帧无法渲染 Markdown 时显示原文。
-func publishDraft(client platform.Caller, draftID string, update DraftUpdate) error {
+func publishDraft(client adapter.Caller, draftID string, update DraftUpdate) error {
 	text, entities := draftPreview(update)
 	_, err := SendMessageDraft(client, SendMessageDraftParams{DraftID: draftID, Text: text, Entities: entities})
 	return err

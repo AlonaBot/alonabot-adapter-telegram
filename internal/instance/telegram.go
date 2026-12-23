@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	menuapi "github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
@@ -91,24 +91,24 @@ func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 		ClearCommandsOnDisable *bool `json:"clear_commands_on_disable"`
 	}
 	if err := json.Unmarshal(ctx.ConfigJSON, &config); err != nil || config.Token == "" {
-		return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram configuration"}
+		return nil, &errcode.Error{Code: errcode.InvalidArgument, Message: "invalid telegram configuration"}
 	}
 	bot, err := client.New(config.Config)
 	if err != nil {
-		return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: err.Error()}
+		return nil, &errcode.Error{Code: errcode.InvalidArgument, Message: err.Error()}
 	}
 
 	saved := cursor{RoundStartUnixMS: a.now().UnixMilli()}
 	if len(ctx.Cursor) > 0 {
 		if err := json.Unmarshal(ctx.Cursor, &saved); err != nil {
 			bot.HTTP.CloseIdleConnections()
-			return nil, &sdk.Error{Code: errcode.InvalidArgument, Message: "invalid telegram cursor"}
+			return nil, &errcode.Error{Code: errcode.InvalidArgument, Message: "invalid telegram cursor"}
 		}
 	}
 
 	i := &instance{client: bot, core: ctx.Core, id: ctx.InstanceID, now: a.now, done: make(chan struct{}), administrators: make(map[int64]administratorCache)}
 	i.sender = outbound.New(bot, ctx.Core, i.resolveChatType)
-	i.commandConfig = adapter.CommandMenuConfig{AutoSyncCommands: true, ClearCommandsOnDisable: true}
+	i.commandConfig = menuapi.Config{AutoSyncCommands: true, ClearCommandsOnDisable: true}
 	if config.AutoSyncCommands != nil {
 		i.commandConfig.AutoSyncCommands = *config.AutoSyncCommands
 	}
@@ -124,7 +124,7 @@ func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 	a.mu.Unlock()
 	if exists {
 		bot.HTTP.CloseIdleConnections()
-		return nil, &sdk.Error{Code: errcode.AlreadyExists, Message: "telegram instance already started"}
+		return nil, &errcode.Error{Code: errcode.AlreadyExists, Message: "telegram instance already started"}
 	}
 
 	started := false
@@ -151,7 +151,7 @@ func (a *telegramAdapter) Start(ctx *adapter.Context) (*instance, error) {
 		return nil, startError(err)
 	}
 	if webhook.URL != "" {
-		return nil, &sdk.Error{Code: errcode.FailedPrecondition, Message: "telegram webhook is already configured"}
+		return nil, &errcode.Error{Code: errcode.FailedPrecondition, Message: "telegram webhook is already configured"}
 	}
 
 	// 3. Start 的 RPC 结束不取消实例；循环与 Stop 单独拥有其 context。
@@ -177,7 +177,7 @@ func startError(err error) error {
 	if errors.As(err, &api) && api.Status < http.StatusInternalServerError && api.Status != http.StatusTooManyRequests {
 		code = errcode.PermissionDenied
 	}
-	return &sdk.Error{Code: code, Message: err.Error()}
+	return &errcode.Error{Code: code, Message: err.Error()}
 }
 
 type cursor struct {
@@ -209,7 +209,7 @@ type instance struct {
 	chatTypes        sync.Map                     // Telegram 数字 ID 映射到已确认类型或正在查询的 chatTypeLookup。
 	administrators   map[int64]administratorCache // 由 administratorsMu 保护。
 	administratorsMu sync.Mutex                   // 接收循环与成员管理动作共用缓存。
-	commandConfig    adapter.CommandMenuConfig
+	commandConfig    menuapi.Config
 }
 
 // Account 返回 getMe 验证过的机器人身份。
@@ -285,7 +285,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 				}
 				return
 			}
-			var public *sdk.Error
+			var public *errcode.Error
 			if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 				return
 			}
@@ -308,7 +308,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 		if now.UnixMilli()-max(saved.RoundStartUnixMS, saved.LastAcceptedUnixMS) >= receiveRoundDuration.Milliseconds() {
 			next := cursor{RoundStartUnixMS: now.UnixMilli()}
 			if err := i.save(ctx, nil, next); err != nil {
-				var public *sdk.Error
+				var public *errcode.Error
 				if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 					return
 				}
