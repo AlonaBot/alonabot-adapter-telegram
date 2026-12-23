@@ -21,6 +21,15 @@
 
 API 与文件下载共用实例代理；文件根地址与 API 根地址均支持路径前缀。
 
+### 在群组中收不到消息
+
+Telegram 机器人默认开启[隐私模式](https://core.telegram.org/bots/features#privacy-mode)，在群组中只收到发给它的命令（如 `/new@你的机器人`）和对它消息的回复。普通消息和仅 @ 机器人的消息可能不会送达，Core 日志中也没有记录。
+
+需要在群组中用 @ 对话或让插件处理普通消息时，任选一种方式：
+
+- 在 [@BotFather](https://t.me/botfather) 中发送 `/setprivacy`，选择机器人后选择 `Disable`，再把机器人移出群组并重新加入。
+- 将机器人设为群管理员。
+
 ## 媒体、消息动作与事件
 
 图片、视频、文件和语音支持 `https_url`、`inline_base64`、`media_ref` 与 `incoming`。Core 将已授权引用准备为 Adapter 可消费的平台文件或读取令牌。引用上传边读取 Core 的媒体块边写 multipart，取消与读取错误会保留到发送回执。语音单独发送；可信 MIME 为 `image/gif` 的图片引用和 `GIF8` 开头的内联图片使用动画发送，均切断连续相册，上传文件名带 `.gif`，类型为 `image/gif`。其他上传沿用来源 MIME 和文件原名，未知 MIME 使用 `application/octet-stream`。HTTPS 图片 URL 原样交给 Telegram。
