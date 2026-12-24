@@ -1,10 +1,10 @@
 module github.com/AlonaBot/alonabot-adapter-telegram
 
-go 1.27.1
+go 1.27.5
 
 tool google.golang.org/protobuf/cmd/protoc-gen-go
 
-require github.com/AlonaBot/AlonaBot v0.6.2-0.20261224003155-a3a99d36abf3
+require github.com/AlonaBot/AlonaBot v0.6.2-0.20261226075012-1919954dff06
 
 require (
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect

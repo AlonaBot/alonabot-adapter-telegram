@@ -107,9 +107,9 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         if: needs.repository.outputs.has_go == 'true' || needs.repository.outputs.has_component == 'true'
         with:
-          # Go 1.27.4 修复导致 Staticcheck 崩溃的泛型导出数据问题。
+          # Go 1.27.4 起修复了导致 Staticcheck 崩溃的泛型导出数据问题。
           # https://github.com/golang/go/issues/81188 · https://github.com/golang/go/issues/82106
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - name: 检查 Go 格式
         if: needs.repository.outputs.has_go == 'true'
