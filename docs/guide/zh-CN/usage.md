@@ -113,7 +113,7 @@ Agent 的 `send_message` 可按“相册 → 正文 → 按钮”编排：
 {"parts":[{"type":"image","source":{"https_url":"https://example.com/first.jpg"}},{"type":"image","source":{"https_url":"https://example.com/second.jpg"}},{"type":"text","text":"请选择"},{"type":"buttons","rows":[[{"label":"继续"}]]}]}
 ```
 
-用 `c.GetMessageFormats(sid)` 或 `send.GetMessageFormats(ctx, sid)` 查询可发送格式。Core 在发送时执行格式校验和 Adapter 组合预检，直接返回错误及已有回执。只读预检复用真实发送的分组与校验，接受尚未签发 token 的选项按钮。Core 为 `media_ref` 与 `incoming` 填充可信 MIME；决定动画或相册的 MIME 尚未确定时返回 `unknown`。明确违反组合规则时返回 `unsupported` 和带规则名的错误；确定可用时返回 `supported`。预检期间没有媒体取件或平台请求，最终发送保留实际投递结果与错误。
+用 `c.MessageFormats(sid)` 或 `send.MessageFormats(ctx, sid)` 查询可发送格式。Core 在发送时执行格式校验和 Adapter 组合预检，直接返回错误及已有回执。只读预检复用真实发送的分组与校验，接受尚未签发 token 的选项按钮。Core 为 `media_ref` 与 `incoming` 填充可信 MIME；决定动画或相册的 MIME 尚未确定时返回 `unknown`。明确违反组合规则时返回 `unsupported` 和带规则名的错误；确定可用时返回 `supported`。预检期间没有媒体取件或平台请求，最终发送保留实际投递结果与错误。
 
 入站 voice 映射为语音，audio 保持文件，animation/video_note 映射为视频，静态 sticker 映射为图片。动画和视频 sticker 保留在原始平台载荷中。群与频道标题、私聊姓名直接填入 `chat_title`。
 
@@ -138,7 +138,7 @@ _, err := action.PinChatMessageRef(c, c.Event().Ref(), action.PinChatMessagePara
 
 `PinChatMessageRef`、`UnpinChatMessageRef` 和 `SetMessageReactionRef` 使用消息句柄自身的 SID 与消息 ID，例如 `mybot:group:-100123#45/42`。普通 `UnpinChatMessage(c, action.UnpinChatMessageParams{})` 撤销最近一条置顶。参数 ID 使用十进制字符串，查询返回原生 `int64` ID。若需要完整原始结果和错误，使用 `action.GetChatDef.CallRaw(c, action.Empty{})`。成员管理成功会作废管理员缓存。
 
-`action.Typing(ctx, to)` 立即发送输入状态，每 4 秒刷新，随 ctx 结束。`action.StreamDraft(ctx, to, draftID, updates)` 更新私聊草稿，`draftID` 为非零十进制字符串。通用 Markdown 改用 `action.DraftUpdate{Text: "**正在写**", Markdown: true}`，省略 `Markdown` 时按纯文本显示。每次更新独立设置。Markdown 帧暂时无法解析或转换为 Telegram 实体时，草稿显示原文。例如链接地址尚未填写时，草稿显示 `[说明]()`，地址补全后显示链接。关闭输入后，最后一次内容经 `send.Send` 按该帧的格式校验、发送并执行出站 Hook。发送选项使用 `send.Options`，仅作用于最终发送。其他正式 Markdown 消息使用 `message.Markdown("**正文**")`。直接调用 `SendMessageDraft` 时，`parse_mode` 可留空或填写 `Markdown`、`HTML`，也可设置 `can_stop` 和 `keep_on_stop`。
+`action.Typing(ctx, to)` 立即发送输入状态，每 4 秒刷新，随 ctx 结束。`action.StreamDraft(ctx, to, draftID, updates)` 更新私聊草稿，`draftID` 为非零十进制字符串。通用 Markdown 改用 `action.DraftUpdate{Text: "**正在写**", Markdown: true}`，省略 `Markdown` 时按纯文本显示。每次更新独立设置。Markdown 帧暂时无法解析或转换为 Telegram 实体时，草稿显示原文。例如链接地址尚未填写时，草稿显示 `[说明]()`，地址补全后显示链接。关闭输入后，最后一次内容经 `send.To` 按该帧的格式校验、发送并执行出站 Hook。发送选项使用 `send.Options`，仅作用于最终发送。其他正式 Markdown 消息使用 `message.Markdown("**正文**")`。直接调用 `SendMessageDraft` 时，`parse_mode` 可留空或填写 `Markdown`、`HTML`，也可设置 `can_stop` 和 `keep_on_stop`。
 
 公开 `event` 包提供 7 个类型化事件声明：`ForumTopicCreated`、`ForumTopicEdited`、`ForumTopicClosed`、`ForumTopicReopened`、`MessagePinned`、`ChatTitleChanged`、`ChatMigrated`。事件完整名以 `telegram.` 开头，版本为 1，payload 沿用 Bot API 字段名，数字 ID 为字符串；话题位置取事件会话。把声明直接传给 `On`，例如：
 
@@ -152,18 +152,18 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 
 ## 命令菜单
 
-自动模式只展示用 `CommandBuilder.Menu()` 标记的命令。Core 负责可见性、权限、Profile、前缀、语言、所有权和生命周期；新聊天首次消息及入群后异步发布，论坛话题共用聊天菜单。全局 `default` 菜单保持为空。
+自动模式只展示用 `.Menu()` 标记的命令。Core 负责可见性、权限、Profile、前缀、语言、所有权和生命周期；新聊天首次消息及入群后异步发布，论坛话题共用聊天菜单。全局 `default` 菜单保持为空。
 
-手动配置 `auto_sync_commands=false`，用 `p.OnAccount` 订阅 `sdk/event.CommandMenuReady`，就绪后调用 `sdk/command.SetMenu`、`GetMenu`、`DeleteMenu`、`MenuStatus`。用 `SyncMenu` 重新处理同步或模式切换错误。位置由账号、scope 与语言组成。聊天菜单的 `ChatID` 使用 `类型:会话ID`，例如 `group:-100123`，省略实例和话题。
+手动配置 `auto_sync_commands=false`，用 `p.OnAccount` 订阅 `sdk/event.CommandMenuReady`，就绪后调用 `sdk/command/menu.Set`、`menu.Get`、`menu.Delete`、`menu.Status`。用 `menu.Sync` 重新处理同步或模式切换错误。位置由账号、scope 与语言组成。聊天菜单的 `ChatID` 使用 `类型:会话ID`，例如 `group:-100123`，省略实例和话题。
 
 - `chat`：填写 `ChatID`。
 - `chat_administrators`：填写 `ChatID`。
 - `chat_member`：填写 `ChatID` 与 `UserID`。
 
-`LanguageCode` 为空表示缺省语言，非空使用两位小写 ISO 639-1。每份菜单最多 100 项，命令名使用 1～32 个小写字母、数字或下划线，说明不能为空，超过 256 个字符时显示前 255 个字符并加上「…」；条目数或命令名超限、其他无效输入返回错误，保留上次成功菜单。`SetMenu` 整份覆盖指定位置，`DeleteMenu` 删除该位置；成功覆盖会转移整份菜单的插件所有权。
+`LanguageCode` 为空表示缺省语言，非空使用两位小写 ISO 639-1。每份菜单最多 100 项，命令名使用 1～32 个小写字母、数字或下划线，说明不能为空，超过 256 个字符时显示前 255 个字符并加上「…」；条目数或命令名超限、其他无效输入返回错误，保留上次成功菜单。`menu.Set` 整份覆盖指定位置，`menu.Delete` 删除该位置；成功覆盖会转移整份菜单的插件所有权。
 
-自动转手动时，Core 排空在途写入，按 `clear_commands_on_disable` 清理后通知 ready；清理失败保留错误，可用 `SyncMenu` 重处理。`clear=false` 保留菜单至插件接管，首次手动启动及手动重启保留菜单。机器人离群停用目标，重入后重建。通过外部工具写过的历史 scope 需要明确指定位置后清理。
+自动转手动时，Core 排空在途写入，按 `clear_commands_on_disable` 清理后通知 ready；清理失败保留错误，可用 `menu.Sync` 重处理。`clear=false` 保留菜单至插件接管，首次手动启动及手动重启保留菜单。机器人离群停用目标，重入后重建。通过外部工具写过的历史 scope 需要明确指定位置后清理。
 
 SDK 与打包器固定到 `go.mod` 中已审查的 Core 精确提交。
 
-Adapter 实现 `adapter.CommandMenuController`；`SetCommandMenu`、`GetCommandMenu`、`DeleteCommandMenu` 执行平台请求，Core 管理模式、所有权和串行写入。协议与公开包入口见[开发指南](../../agent/zh-CN/development.md)。
+Adapter 实现 `menu.Controller`；`SetCommandMenu`、`GetCommandMenu`、`DeleteCommandMenu` 执行平台请求，Core 管理模式、所有权和串行写入。协议与公开包入口见[开发指南](../../agent/zh-CN/development.md)。

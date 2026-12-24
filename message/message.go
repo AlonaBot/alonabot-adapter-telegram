@@ -3,6 +3,7 @@ package message
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
 	sdkmessage "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
@@ -14,7 +15,7 @@ type HTMLPayload struct {
 }
 
 // HTMLDef 声明 telegram.html 格式，供适配器登记和插件查询支持情况。
-var HTMLDef = sdkmessage.Define[HTMLPayload](telegram).Name("html").
+var HTMLDef = format.Define[HTMLPayload](telegram).Name("html").
 	Description("Telegram HTML. Directly after an image, video, voice message or file it becomes the caption of that delivery (the first item of an album); otherwise it is sent as its own message. Supports b, i, u, s, code, pre, a, tg-spoiler, blockquote and blockquote expandable. Escape <, > and & in plain text.").
 	Example(HTMLPayload{Text: "<b>Title</b>\n<blockquote expandable>Long text</blockquote>"})
 

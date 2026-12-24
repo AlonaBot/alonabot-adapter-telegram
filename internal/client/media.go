@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 )
 
@@ -31,7 +30,7 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*FileLocation, err
 	}{fileID}, file); err != nil {
 		var api *APIError
 		if errors.As(err, &api) && api.Status == http.StatusBadRequest && strings.Contains(api.description, "file is too big") {
-			return nil, &sdk.Error{Code: errcode.Unsupported, Message: api.Error()}
+			return nil, &errcode.Error{Code: errcode.Unsupported, Message: api.Error()}
 		}
 		return nil, err
 	}
@@ -47,11 +46,11 @@ func (c *Client) GetFile(ctx context.Context, fileID string) (*FileLocation, err
 // Download 按字节范围读取文件并返回下一偏移量和结束标记。
 func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64, length uint32) (data []byte, next uint64, eof bool, err error) {
 	if !c.selfHosted && offset > maxDownloadSize {
-		return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds download limit"}
+		return nil, offset, false, &errcode.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds download limit"}
 	}
 	if file.Size != nil {
 		if offset > *file.Size {
-			return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
+			return nil, offset, false, &errcode.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
 		}
 		if offset == *file.Size {
 			return nil, offset, true, nil
@@ -89,7 +88,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 				return nil, offset, true, nil
 			}
 			if offset > total {
-				return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
+				return nil, offset, false, &errcode.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
 			}
 		}
 	}
@@ -126,7 +125,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 	// 2. 平台忽略 Range 返回 200 时，沿用流式跳过前缀和一个字节的 EOF 探测。
 	if _, err := io.CopyN(io.Discard, response.Body, int64(offset)); err != nil {
 		if err == io.EOF {
-			return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
+			return nil, offset, false, &errcode.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
 		}
 		return nil, offset, false, c.SafeError(err)
 	}
@@ -145,7 +144,7 @@ func (c *Client) Download(ctx context.Context, file *FileLocation, offset uint64
 }
 
 func downloadUnsupported() error {
-	return &sdk.Error{Code: errcode.Unsupported, Message: "telegram file exceeds 20 MiB download limit"}
+	return &errcode.Error{Code: errcode.Unsupported, Message: "telegram file exceeds 20 MiB download limit"}
 }
 
 // readSharedFile 按 --local 返回的绝对路径读取共享目录，文件名可能包含 Bot Token。
@@ -165,7 +164,7 @@ func (c *Client) readSharedFile(path string, offset, length uint64) ([]byte, uin
 	}
 	size := uint64(stat.Size())
 	if offset > size {
-		return nil, offset, false, &sdk.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
+		return nil, offset, false, &errcode.Error{Code: errcode.InvalidArgument, Message: "media offset exceeds file size"}
 	}
 	if offset == size {
 		return nil, offset, true, nil

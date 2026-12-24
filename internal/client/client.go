@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/protocol"
 )
@@ -54,7 +53,6 @@ type Client struct {
 	base        string // 已包含 bot token 的 API 前缀，以 / 结尾。
 	fileBase    string // 已包含 bot token 的下载前缀，以 / 结尾。
 	redact      *strings.Replacer
-	Proxy       string // 仅 custom 模式保存，供已有实例的账号检查复用。
 }
 
 // APIError 保留平台状态、脱敏描述和重试间隔。
@@ -98,7 +96,6 @@ func New(config Config) (*Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	replacements := []string{token, "<redacted>", url.PathEscape(token), "<redacted>"}
 	var proxyURL *url.URL
-	var customProxy string
 	switch config.ProxyMode {
 	case "", ProxyModeNone:
 		transport.Proxy = nil
@@ -113,7 +110,6 @@ func New(config Config) (*Client, error) {
 		if err != nil || proxyURL.Host == "" || (proxyURL.Scheme != "http" && proxyURL.Scheme != "https" && proxyURL.Scheme != "socks5") || proxyURL.RawQuery != "" || proxyURL.Fragment != "" {
 			return nil, errors.New("invalid proxy URL")
 		}
-		customProxy = proxy
 		replacements = append(replacements, proxy, "<redacted>")
 		transport.Proxy = http.ProxyURL(proxyURL)
 	default:
@@ -145,7 +141,6 @@ func New(config Config) (*Client, error) {
 		base:        base + "/" + botPath,
 		fileBase:    strings.TrimRight(fileBase, "/") + "/file/" + botPath,
 		redact:      strings.NewReplacer(replacements...),
-		Proxy:       customProxy,
 	}, nil
 }
 
@@ -355,7 +350,7 @@ func (e *sanitizedError) Timeout() bool {
 func (c *Client) SendError(ctx context.Context, err error) *errcode.Error {
 	code := errcode.Unavailable
 	message := c.SafeError(err).Error()
-	var public *sdk.Error
+	var public *errcode.Error
 	if errors.As(err, &public) {
 		code = public.Code
 	}
