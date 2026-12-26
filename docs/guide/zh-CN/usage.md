@@ -150,6 +150,14 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 
 轮询一次平台更新只提交一个事件批次，按平台生成顺序入队；没有事件时单独推进游标。成员服务消息只推进游标，成员事件统一来自 `chat_member`/`my_chat_member`；群升级只在新超级群生成迁移事件。其他官方服务字段在 `internal/inbound/service.go` 逐项列出并过滤，位置、投票等普通消息保留空 Chain 与原始载荷。
 
+### Agent 使用平台动作
+
+以下限制只约束 Agent，插件直接调用动作不受影响。
+
+- 查询动作默认允许 Agent 使用，其余动作默认禁用，由管理员在 WebUI 的「配置文件 → 工具」中启用。
+- 封禁、解封、限制成员，置顶、取消置顶和修改标题，要求发起用户是当前会话的管理员或 Core 管理员。
+- 退出会话只限 Core 管理员。
+
 ## 命令菜单
 
 自动模式只展示用 `.Menu()` 标记的命令。Core 负责可见性、权限、Profile、前缀、语言、所有权和生命周期；新聊天首次消息及入群后异步发布，论坛话题共用聊天菜单。全局 `default` 菜单保持为空。
