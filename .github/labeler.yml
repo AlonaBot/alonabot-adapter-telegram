@@ -10,4 +10,4 @@
       - any-glob-to-any-file: [".github/**"]
 "area: telegram":
   - changed-files:
-      - any-glob-to-any-file: ["telegram.go", "internal/**", "action/**", "event/**", "perm/**", "cmd/**", "adapter_config_schema.json", "plugin.yaml", "go.mod", "go.sum"]
+      - any-glob-to-any-file: ["adapter.go", "internal/**", "action/**", "event/**", "perm/**", "cmd/**", "adapter_config_schema.json", "plugin.yaml", "go.mod", "go.sum"]

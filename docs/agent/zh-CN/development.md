@@ -77,7 +77,7 @@ alonabot check .
 
 ## 目录结构
 
-- `telegram.go` 提供公开入口 `New()`，`cmd/alonabot-adapter-telegram/` 启动独立程序，`plugin.yaml` 声明组件身份与打包信息。
+- `adapter.go` 提供公开入口 `New()`，`cmd/alonabot-adapter-telegram/` 启动独立程序，`plugin.yaml` 声明组件身份与打包信息。
 - `internal/instance/` 管理注册、启停、长轮询、游标、动作和权限缓存，可调用其余四层。
 - `internal/inbound/` 将更新和按钮回调转换为事件，五层中只依赖 `protocol`。
 - `internal/outbound/` 解析目标、预检和渲染消息、执行发送与编辑删除并生成回执，可依赖 `client` 和 `protocol`。会话类型由实例提供。
