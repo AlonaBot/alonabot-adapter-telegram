@@ -16,10 +16,10 @@ const Telegram = adapter.Namespace("telegram")
 var (
 	// BanChatMemberDef 共享 BanChatMember 的类型、协议身份和发现信息。
 	BanChatMemberDef, BanChatMember = platform.Chat[BanChatMemberParams, bool](Telegram).
-					Name("ban_chat_member").Description("封禁指定成员。until_date 为 0 时永久封禁。").Effect(platform.Destructive).Export()
+					Name("ban_chat_member").Description("封禁群组、超级群或频道中的指定成员。").Effect(platform.Destructive).Export()
 	// UnbanChatMemberDef 共享 UnbanChatMember 的类型、协议身份和发现信息。
 	UnbanChatMemberDef, UnbanChatMember = platform.Chat[UnbanChatMemberParams, bool](Telegram).
-						Name("unban_chat_member").Description("解除指定成员的封禁。").Effect(platform.Write).Export()
+						Name("unban_chat_member").Description("解除对超级群或频道中指定用户的封禁，允许用户自行重新加入。默认还会移除仍在会话中的目标用户。").Effect(platform.Write).Export()
 	// RestrictChatMemberDef 共享 RestrictChatMember 的类型、协议身份和发现信息。
 	RestrictChatMemberDef, RestrictChatMember = platform.Chat[RestrictChatMemberParams, bool](Telegram).
 							Name("restrict_chat_member").Description("设置超级群指定成员的发言等权限。").Effect(platform.Write).Export()
@@ -28,7 +28,7 @@ var (
 						Name("pin_chat_message").Description("置顶会话中的指定消息。").Effect(platform.Write).Export()
 	// UnpinChatMessageDef 共享 UnpinChatMessage 的类型、协议身份和发现信息。
 	UnpinChatMessageDef, UnpinChatMessage = platform.Chat[UnpinChatMessageParams, bool](Telegram).
-						Name("unpin_chat_message").Description("取消指定消息的置顶；未提供消息 ID 时取消最近一条。").Effect(platform.Write).Export()
+						Name("unpin_chat_message").Description("取消指定消息的置顶，默认选择置顶消息中发送时间最晚的一条。").Effect(platform.Write).Export()
 	// SetMessageReactionDef 共享 SetMessageReaction 的类型、协议身份和发现信息。
 	SetMessageReactionDef, SetMessageReaction = platform.Chat[SetMessageReactionParams, bool](Telegram).
 							Name("set_message_reaction").Description("为指定消息设置或清除机器人的回应。").Effect(platform.Write).Export()
@@ -46,10 +46,10 @@ var (
 							Name("get_chat_administrators").Description("查询会话的管理员列表。").Effect(platform.ReadOnly).Export()
 	// SetChatTitleDef 共享 SetChatTitle 的类型、协议身份和发现信息。
 	SetChatTitleDef, SetChatTitle = platform.Chat[SetChatTitleParams, bool](Telegram).
-					Name("set_chat_title").Description("替换会话标题。").Effect(platform.Write).Export()
+					Name("set_chat_title").Description("修改群组、超级群或频道的标题。").Effect(platform.Write).Export()
 	// LeaveChatDef 共享 LeaveChat 的类型、协议身份和发现信息。
 	LeaveChatDef, LeaveChat = platform.Chat[Empty, bool](Telegram).
-				Name("leave_chat").Description("让机器人退出目标会话。").Effect(platform.Destructive).Export()
+				Name("leave_chat").Description("让机器人退出群组、超级群或频道。").Effect(platform.Destructive).Export()
 	// SendChatActionDef 共享 SendChatAction 的类型、协议身份和发现信息。
 	SendChatActionDef, SendChatAction = platform.Chat[SendChatActionParams, bool](Telegram).
 						Name("send_chat_action").Description("发送输入中或上传中等短期状态。").Effect(platform.Write).Export()
