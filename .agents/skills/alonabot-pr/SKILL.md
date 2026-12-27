@@ -22,7 +22,9 @@ gh pr checks PR_NUMBER --repo AlonaBot/alonabot-adapter-telegram
 gh run view RUN_ID --repo AlonaBot/alonabot-adapter-telegram --log-failed
 ```
 
-`Repository` 检查空白与 main 文件范围；`Component checks` 只在改动 Go、依赖、组件资源或 CI 时运行。race 测试只在发布流程和手动触发时运行。没有运行组件检查不等于验证通过。
+PR 中先看 `Repository` 选择了哪些路径，再核对当前 head 的 `Component checks` 及各步骤。区分成功、跳过、等待和失败，跳过的测试按未运行记录。
+
+手动运行和发布检查启用 race。获准发版后，核对同一标签的质量检查、五平台归档验证和 Release 草稿。全部通过后等待指定维护者本人在 `release-approval` 批准，公开后再核对附件。
 
 ## 修复 CI 的实际原因
 
