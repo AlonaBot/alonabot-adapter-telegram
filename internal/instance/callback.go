@@ -3,6 +3,7 @@ package instance
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
@@ -19,10 +20,10 @@ func (i *instance) callback(ctx context.Context, queryJSON json.RawMessage, upda
 	if err := i.client.Call(ctx, "answerCallbackQuery", struct {
 		ID string `json:"callback_query_id"`
 	}{query.ID}, &answered); err != nil {
-		slog.Warn("Telegram could not answer a callback: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.SafeError(err))
+		slog.Warn(fmt.Sprintf("Telegram %s could not answer a callback for update %d: ", i.id, updateID)+i.client.SafeError(err).Error(), "instance_id", i.id, "error", i.client.SafeError(err))
 	}
 	if query.Message == nil {
-		slog.Info("Telegram skipped a callback without a chat message", "adapter_instance_id", i.id, "update_id", updateID)
+		slog.Info(fmt.Sprintf("Telegram %s skipped a callback for update %d without a chat message", i.id, updateID), "instance_id", i.id, "update_id", updateID)
 		return nil, nil
 	}
 	i.rememberChatType(query.Message.Chat)
