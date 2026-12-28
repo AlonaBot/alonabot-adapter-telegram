@@ -142,6 +142,14 @@ Typed actions use the caller's chat by default. To select another authorized cha
 
 `action.Typing(ctx, to)` sends typing immediately, refreshes every 4 seconds, and ends with ctx. `action.StreamDraft(ctx, to, draftID, updates)` updates a private-chat draft, using a nonzero decimal string for `draftID`. Use `action.DraftUpdate{Text: "**Writing**", Markdown: true}` for CommonMark. Omit `Markdown` for plain text. Each update selects its own format. If a Markdown update cannot be parsed or converted to Telegram entities yet, the draft displays its original text. For example, it displays `[Docs]()` until the link has a destination. Closing the input passes the last update to `send.To`, which validates its format and runs outbound hooks. Pass `send.Options` to configure the final send. Use `message.Markdown("**Body**")` for other outbound Markdown. Direct calls to `SendMessageDraft` accept `Markdown` or `HTML` for `parse_mode`. Leave it empty for plain text or explicit entities. The action also accepts `can_stop` and `keep_on_stop`.
 
+### Platform actions used by Agent
+
+These limits apply only to Agent. Direct calls from plugins are unaffected.
+
+- Agent can use query actions by default. All other actions stay disabled until an administrator enables them under **Profiles → Tools** in WebUI.
+- Banning, unbanning, and restricting members, pinning and unpinning messages, and changing the title require the requesting user to be an admin of the current chat or a Core administrator.
+- Leaving a chat is limited to Core administrators.
+
 ## Typed events
 
 The public `event` package provides typed event declarations for `ForumTopicCreated`, `ForumTopicEdited`, `ForumTopicClosed`, `ForumTopicReopened`, `MessagePinned`, `ChatTitleChanged`, and `ChatMigrated`. Full names start with `telegram.`, version is 1, payloads use Bot API field names, and numeric IDs are strings. Topic location comes from the event conversation. Pass the declaration directly to `On`:
