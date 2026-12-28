@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -251,7 +252,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 					code = errcode.FailedPrecondition
 				}
 				if reportErr := i.core.ReportFailure(ctx, &errcode.Error{Code: code, Message: message}); reportErr != nil {
-					slog.Error("Telegram could not report its instance failure: "+i.client.SafeError(reportErr).Error(), "error", i.client.SafeError(reportErr))
+					slog.Error(fmt.Sprintf("Telegram %s could not report its instance failure: ", i.id)+i.client.SafeError(reportErr).Error(), "instance_id", i.id, "error", i.client.SafeError(reportErr))
 				}
 				return
 			}
@@ -279,9 +280,9 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 		// 4. Core 确认失败保留旧游标并退避；无法定位的 update 上报后退出。
 		if err != nil {
 			if errors.Is(err, errInvalidUpdateID) {
-				slog.Warn("Telegram receive failed: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.SafeError(err))
+				slog.Warn(fmt.Sprintf("Telegram %s receive failed: ", i.id)+i.client.SafeError(err).Error(), "instance_id", i.id, "error", i.client.SafeError(err))
 				if reportErr := i.core.ReportFailure(ctx, &errcode.Error{Code: errcode.Unavailable, Message: errInvalidUpdateID.Error()}); reportErr != nil {
-					slog.Error("Telegram could not report its instance failure: "+i.client.SafeError(reportErr).Error(), "error", i.client.SafeError(reportErr))
+					slog.Error(fmt.Sprintf("Telegram %s could not report its instance failure: ", i.id)+i.client.SafeError(reportErr).Error(), "instance_id", i.id, "error", i.client.SafeError(reportErr))
 				}
 				return
 			}
@@ -289,7 +290,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 			if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 				return
 			}
-			slog.Warn("Telegram receive failed: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.SafeError(err))
+			slog.Warn(fmt.Sprintf("Telegram %s receive failed: ", i.id)+i.client.SafeError(err).Error(), "instance_id", i.id, "error", i.client.SafeError(err))
 			delay := backoff
 			var api *client.APIError
 			if errors.As(err, &api) && api.Status == http.StatusTooManyRequests && api.RetryAfter > 0 {
@@ -312,7 +313,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 				if errors.As(err, &public) && public.Code == errcode.FailedPrecondition {
 					return
 				}
-				slog.Warn("Telegram could not save the new receive round: "+i.client.SafeError(err).Error(), "error", i.client.SafeError(err))
+				slog.Warn(fmt.Sprintf("Telegram %s could not save the new receive round: ", i.id)+i.client.SafeError(err).Error(), "instance_id", i.id, "error", i.client.SafeError(err))
 				if !waitReceive(ctx, backoff) {
 					return
 				}
@@ -327,7 +328,7 @@ func (i *instance) receive(ctx context.Context, saved cursor) {
 // reportConnection 向 Core 报告平台连接中断的原因，nil 表示已恢复。
 func (i *instance) reportConnection(ctx context.Context, safe *errcode.Error) {
 	if err := i.core.ReportConnection(ctx, safe); err != nil && ctx.Err() == nil {
-		slog.Warn("Telegram could not report its connection state: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "error", i.client.SafeError(err))
+		slog.Warn(fmt.Sprintf("Telegram %s could not report its connection state: ", i.id)+i.client.SafeError(err).Error(), "instance_id", i.id, "error", i.client.SafeError(err))
 	}
 }
 
@@ -359,7 +360,7 @@ func (i *instance) processUpdate(ctx context.Context, raw json.RawMessage, saved
 		err = i.addPlatformPermissions(ctx, raw, events)
 	}
 	if err != nil {
-		slog.Warn("Telegram skipped a malformed update: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "update_id", *update.ID, "error", i.client.SafeError(err))
+		slog.Warn(fmt.Sprintf("Telegram %s skipped a malformed update %d: ", i.id, *update.ID)+i.client.SafeError(err).Error(), "instance_id", i.id, "update_id", *update.ID, "error", i.client.SafeError(err))
 		events = nil
 	}
 

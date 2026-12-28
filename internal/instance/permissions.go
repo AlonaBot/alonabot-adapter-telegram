@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -86,7 +87,7 @@ func (i *instance) addPlatformPermissions(ctx context.Context, raw json.RawMessa
 			err = errors.New("telegram chat administrators result is not an array")
 		}
 		if err != nil {
-			slog.Warn("Telegram could not read chat administrators; delivering without platform permissions: "+i.client.SafeError(err).Error(), "adapter_instance_id", i.id, "chat_id", chat.ID, "error", i.client.SafeError(err))
+			slog.Warn(fmt.Sprintf("Telegram %s could not read administrators of chat %d; delivering without platform permissions: ", i.id, chat.ID)+i.client.SafeError(err).Error(), "instance_id", i.id, "chat_id", chat.ID, "error", i.client.SafeError(err))
 			return nil
 		}
 		cached = administratorCache{fetchedAt: i.now(), members: members}
