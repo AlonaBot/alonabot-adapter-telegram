@@ -77,7 +77,7 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 
 ## Directory layout
 
-- `telegram.go` exposes `New()`, `cmd/alonabot-adapter-telegram/` starts the standalone program, and `plugin.yaml` declares component identity and packaging.
+- `adapter.go` exposes `New()`, `cmd/alonabot-adapter-telegram/` starts the standalone program, and `plugin.yaml` declares component identity and packaging.
 - `internal/instance/` owns registration, lifecycle, polling, cursors, actions, and permission caches. It can use all four other layers.
 - `internal/inbound/` converts updates and button callbacks to events. Its only dependency among the five layers is `protocol`.
 - `internal/outbound/` resolves targets, checks and renders messages, sends, edits, deletes, and produces receipts. It can use `client` and `protocol`. The instance supplies chat type lookups.
