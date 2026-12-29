@@ -28,7 +28,7 @@ func CombinationRules() []msg.CombinationRule {
 		{
 			Name:        albumRule,
 			Formats:     []string{"image", "video"},
-			Description: fmt.Sprintf("Consecutive images and videos form albums of at most %d items. A single item is sent separately. GIF animations and voice messages break albums.", maxAlbumMedia),
+			Description: fmt.Sprintf("Consecutive images and videos form albums of at most %d items. Split groups reply to the first group. Photo albums avoid a lone final photo when captions and buttons allow. GIF animations and voice messages break albums.", maxAlbumMedia),
 			ExampleJSON: json.RawMessage(albumWithButtonsExample),
 		},
 		{

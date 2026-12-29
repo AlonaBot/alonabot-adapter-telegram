@@ -89,7 +89,7 @@ Telegram 机器人默认开启[隐私模式](https://core.telegram.org/bots/feat
 
 出站描述声明支持 `text`、`markdown`、`image`、`video`、`voice`、`file`、`mention`、`quote`、`buttons`，`forward` 为 `unsupported`。文本与相邻提及合并后最多 4096 个 UTF-16 码元，媒体 caption 最多 1024 个 UTF-16 码元。按钮 label 须非空并完整保留；描述未声明 label 长度上限。回调 token 的 64 字节限制由发送时校验。
 
-- `telegram.album`：连续图片和视频按最多 10 项分组，单项单独发送；GIF 动画和语音切断相册。
+- `telegram.album`：连续图片和视频每组最多 10 项。一次发送中，同一段媒体的续组都回复首组第一条消息。纯图片会尽量避免末张单发，例如 11 张分为 9＋2。若调整会影响说明或按钮归属，则保留 10＋1。GIF、语音和独立文本会切断相册。
 - `telegram.reply_first`：一条逻辑消息最多一个引用，归首次物理投递，引用须属于同一聊天。
 - `telegram.buttons_last`：一条逻辑消息最多一个键盘，归末次物理投递；末次相册需要追加承载按钮的正文。
 - `telegram.html_caption`：`telegram.html` 紧跟在媒体后面时作为该次投递的说明，相册挂在首项，此时媒体不能再带自己的 caption；其他位置单独发送一条消息。
