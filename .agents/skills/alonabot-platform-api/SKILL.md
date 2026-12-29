@@ -44,4 +44,4 @@ description: 修改或排查 Telegram Bot API 的 getUpdates、话题、实体�
 2. 按改动同步 [模拟端路由与更新队列](../../../telegramtest/server.go)、[发送回执](../../../telegramtest/send.go)、[文件响应](../../../telegramtest/media.go)或[动作结果](../../../telegramtest/action.go)。用 `Offsets()` 和 `AllowedUpdates()` 核对实际轮询请求。
 3. 群权限对更新投递的影响、客户端菜单优先级和点击等待状态需用真实机器人与客户端确认。自建下载还要核对目标服务器实际返回的 `file_path`。
 
-通用流程见[开发技能](../alonabot-develop/SKILL.md)和[测试技能](../alonabot-test/SKILL.md)，检查命令见[开发指南](../../../docs/agent/zh-CN/development.md)。
+通用流程见[开发技能](../alonabot-develop/SKILL.md)和[测试技能](../alonabot-test/SKILL.md)，检查命令见[开发指南](../../../docs/development/zh-CN/README.md)。

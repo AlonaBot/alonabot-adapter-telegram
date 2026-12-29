@@ -178,4 +178,4 @@ Empty `LanguageCode` means the default language; otherwise use a two-letter lowe
 
 When switching from automatic to manual, Core drains in-flight writes, clears according to `clear_commands_on_disable`, then announces readiness. Cleanup failures retain their errors and can be reprocessed with `menu.Sync`. `clear=false` preserves menus until a plugin takes over. First manual startup and manual restarts preserve menus. Leaving a chat deactivates its target; rejoining recreates it. Historical scopes written by external tools need explicit positions for cleanup.
 
-The SDK and packager stay pinned to the reviewed Core commit in `go.mod`. See [development](../../agent/en/development.md) for public package and protocol entry points.
+The SDK and packager stay pinned to the reviewed Core commit in `go.mod`. See [development](../../development/en/README.md) for public package and protocol entry points.

@@ -174,4 +174,4 @@ p.On(event.MessagePinned).Handle(func(c *sdk.EventContext, e *event.MessagePinne
 
 SDK 与打包器固定到 `go.mod` 中已审查的 Core 精确提交。
 
-Adapter 实现 `menu.Controller`；`SetCommandMenu`、`GetCommandMenu`、`DeleteCommandMenu` 执行平台请求，Core 管理模式、所有权和串行写入。协议与公开包入口见[开发指南](../../agent/zh-CN/development.md)。
+Adapter 实现 `menu.Controller`；`SetCommandMenu`、`GetCommandMenu`、`DeleteCommandMenu` 执行平台请求，Core 管理模式、所有权和串行写入。协议与公开包入口见[开发指南](../../development/zh-CN/README.md)。

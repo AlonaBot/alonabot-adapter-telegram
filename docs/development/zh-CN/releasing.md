@@ -1,8 +1,8 @@
 # 打包与发布
 
-[English](../../agent/en/releasing.md)
+[English](../en/releasing.md)
 
-先按[开发指南](../../agent/zh-CN/development.md)准备锁定 SDK 的 CLI。支持 linux/amd64、linux/arm64、windows/amd64、darwin/amd64、darwin/arm64 五目标。
+先按[开发指南](README.md)准备锁定 SDK 的 CLI。支持 linux/amd64、linux/arm64、windows/amd64、darwin/amd64、darwin/arm64 五目标。
 
 ```fish
 alonabot check .
@@ -13,6 +13,6 @@ alonabot pack . --target linux/amd64 --out bin
 
 发行资产提供各平台 `.tar.gz` 归档，源码下载由 GitHub 提供。Core 从包内 `plugin.yaml` 读取组件身份与版本并绑定仓库来源。安装或更新此版本需要支持组件协议 3.0 的 Core。替换前停止组件并备份数据，保留组件 ID、来源和数据目录。Core 升级时迁移其保存的会话数据，Adapter 继续读取原有 Telegram 更新游标。
 
-[Core 发行维护](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/releasing.md)
+[Core 发行维护](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development/releasing.md)
 
 工作流核对五个平台的归档，在临时 Core 中安装并启用 Linux amd64 包。完整检查通过且草稿就绪后，由 `FlanChanXwO` 在 `release-approval` 批准公开发行。

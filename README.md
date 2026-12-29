@@ -38,11 +38,11 @@ You can also install directly from the official repository:
 alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-This version requires the matching Core with component protocol 3.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/agent/en/development.md).
+This version requires the matching Core with component protocol 3.0. For source development, use the SDK pinned in [go.mod](go.mod); see the [development guide](docs/development/en/README.md).
 
 ## Standalone use
 
-Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegram`. The program reads `bot.json` from the working directory, prints incoming events, and accepts text sends over HTTP. See [standalone setup and a send example](docs/agent/en/development.md#run-the-adapter-standalone).
+Run one Telegram account from source with `go run ./cmd/alonabot-adapter-telegram`. The program reads `bot.json` from the working directory, prints incoming events, and accepts text sends over HTTP. See [standalone setup and a send example](docs/development/en/README.md#run-the-adapter-standalone).
 
 ## Configuration
 
@@ -79,8 +79,8 @@ The SDK derives capabilities from instance methods and format policies. See the 
 
 ## Development
 
-- [Development and checks](docs/agent/en/development.md): toolchain, source navigation, and local verification.
-- [Contribution guide](CONTRIBUTING.md) · [Packaging and releases](docs/agent/en/releasing.md).
+- [Development and checks](docs/development/en/README.md): toolchain, source navigation, and local verification.
+- [Contribution guide](CONTRIBUTING.md) · [Packaging and releases](docs/development/en/releasing.md).
 - [AlonaBot documentation](https://alonabot.github.io/) · [Core repository](https://github.com/AlonaBot/AlonaBot) · [Core documentation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/README.md).
 
 License: [MIT](LICENSE).
