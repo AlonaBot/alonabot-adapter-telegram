@@ -89,7 +89,7 @@ Videos set `supports_streaming=true` both individually and in albums, so clients
 
 Outbound descriptions declare `text`, `markdown`, `image`, `video`, `voice`, `file`, `mention`, `quote`, and `buttons` supported; `forward` is `unsupported`. Merged adjacent text and mentions allow up to 4096 UTF-16 code units; media captions allow 1024. Button labels must be nonempty and are preserved in full; no label length limit is declared. Sending validates the separate 64-byte callback token limit.
 
-- `telegram.album`: consecutive images and videos form groups of at most 10; single items are sent separately. GIF animations and voice break albums.
+- `telegram.album`: Consecutive images and videos form groups of up to 10. Within one send, each subsequent group replies to the first message of the first group in that sequence. For 11 photos the split is 9 + 2, or 10 + 1 when needed to preserve captions or buttons. GIFs, voice messages and standalone text break the sequence.
 - `telegram.reply_first`: a logical message allows one quote, applied to the first physical delivery and referring to the same chat.
 - `telegram.buttons_last`: a logical message allows one keyboard, applied to the last physical delivery. Add text to carry buttons after a final album.
 - `telegram.html_caption`: `telegram.html` directly after media becomes the caption of that delivery, on the first item of an album. That media must not set its own caption. In any other position it is sent as a separate message.

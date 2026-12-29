@@ -203,3 +203,42 @@ func TestSendPlan(t *testing.T) {
 		})
 	}
 }
+
+// TestSplitPhotoAlbum 验证同一话题内的续组都引用首张，保留原引用和图片顺序。
+func TestSplitPhotoAlbum(t *testing.T) {
+	server := telegramtest.NewServer(t, "album")
+	config, err := json.Marshal(map[string]string{"token": "album", "api_mode": "self_hosted", "api_base_url": server.URL()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, err := telegram.New().Start(adapter.NewContext(t.Context(), adapter.StartRequest{InstanceID: "bot", ConfigJSON: config}, newRecordingCore()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerStop(t, running)
+	const to = "bot:group:-123#5"
+	chain := msg.Chain{msg.Quote(msg.Ref(to, "42"))}
+	for i := range 21 {
+		chain = append(chain, msg.ImageURL(fmt.Sprintf("https://example.com/%d.jpg", i)))
+	}
+	result, safe := running.Send(t.Context(), to, chain)
+	requests := server.Requests()
+	if safe != nil || len(result.PlatformMessageIDs) != 21 || len(requests) != 3 {
+		t.Fatalf("send: %+v %v, %d requests", result, safe, len(requests))
+	}
+	photo := 0
+	for i, size := range []int{10, 9, 2} {
+		params := requests[i].Params
+		media, _ := params["media"].([]any)
+		if len(media) != size || params["message_thread_id"] != float64(5) || !reflect.DeepEqual(params["reply_parameters"], map[string]any{"message_id": []float64{42, 1, 1}[i]}) {
+			t.Fatalf("group %d: %v", i, params)
+		}
+		for _, item := range media {
+			image := item.(map[string]any)
+			if image["media"] != fmt.Sprintf("https://example.com/%d.jpg", photo) || image["caption"] != nil {
+				t.Fatalf("photo %d: %v", photo, image)
+			}
+			photo++
+		}
+	}
+}

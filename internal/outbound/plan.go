@@ -14,6 +14,7 @@ const maxAlbumMedia = 10 // MESSAGE-MODEL §6.2：连续图片、视频每组最
 
 // sendOperation 保存一次 Bot API 投递及其输入片段归属。
 type sendOperation struct {
+	continuation   bool // 与上一操作属于同一段连续媒体。
 	method         string
 	params         map[string]any
 	uploads        []client.Upload
@@ -139,6 +140,10 @@ func planTopology(target Target, chain msg.Chain) (*sendTopology, *errcode.Error
 			// 未知图片可能切断前一相册，改变同一连续媒体段的后续分组。
 			if start > 0 && isAlbum(content[start-1]) {
 				uncertain = uncertain || lastUncertain
+				if end-start == 1 && canPairLastPhoto(content, start, buttonsIndex >= 0) {
+					topology.groups[len(topology.groups)-1].end--
+					start--
+				}
 			}
 		}
 		group := sendGroup{start: start, end: end}
@@ -167,6 +172,20 @@ func planTopology(target Target, chain msg.Chain) (*sendTopology, *errcode.Error
 	return topology, nil
 }
 
+// canPairLastPhoto 只调整纯图片段，保留末张按钮及两张图片各自的说明归属。
+func canPairLastPhoto(content msg.Chain, last int, buttons bool) bool {
+	if last+1 == len(content) && buttons || last+1 < len(content) && isHTML(content[last+1]) {
+		return false
+	}
+	for i := last; i >= 0 && isAlbum(content[i]); i-- {
+		photo, ok := content[i].(msg.ImageSegment)
+		if !ok || i >= last-1 && photo.Caption != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	// 1. 与只读预检共用目标、引用与片段分组。
 	topology, err := planTopology(target, chain)
@@ -180,6 +199,7 @@ func buildSendPlan(target Target, chain msg.Chain) (*sendPlan, *errcode.Error) {
 	for _, group := range topology.groups {
 		start, end := group.start, group.end
 		var operation sendOperation
+		operation.continuation = start > 0 && isAlbum(content[start]) && isAlbum(content[start-1])
 		switch {
 		case isText(content[start]):
 			rendered, err := renderText(content[start:end])

@@ -2,5 +2,6 @@
 
 ## Changed
 
-- The adapter declares which permissions and chat types each action requires, so group administration actions can be distinguished from ordinary messaging. ([#52](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/52), [#53](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/53))
-- Receive errors identify the bot instance. Logs for malformed updates and failed button callbacks also include the update ID when available.
+- When a send contains more than 10 photos, subsequent albums reply to the first photo. A set of 11 normally splits into 9 and 2, or 10 and 1 if the last photo needs its own caption or buttons.
+- Platform actions declare their required permissions and supported chat types. ([#52](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/52), [#53](https://github.com/AlonaBot/alonabot-adapter-telegram/pull/53))
+- Logs for incoming messages and button callbacks include the instance and update IDs.
