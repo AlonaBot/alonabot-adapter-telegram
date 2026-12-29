@@ -1,8 +1,8 @@
 # AlonaBot coding standards
 
-[简体中文](../zh-CN/standards.md) · [Maintenance index](README.md)
+[简体中文](../zh-CN/README.md) · [Documentation index](../../README.md)
 
-Follow the parts of the [Core engineering standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/README.md) that apply to the adapter, not Core implementation rules. See [contributing](../../../CONTRIBUTING.md) for workflow and [development](development.md) for commands.
+Follow the parts of the [Core engineering standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/README.md) that apply to the adapter, not Core implementation rules. See [contributing](../../../CONTRIBUTING.md) for workflow and [development](../../development/en/README.md) for commands.
 
 ## Style baseline
 
@@ -13,19 +13,19 @@ Follow the parts of the [Core engineering standards](https://github.com/AlonaBot
 
 ## Names
 
-Use the Core [glossary](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/concepts/glossary.md) and [naming rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/naming.md). Keep generated protocol identifiers as defined; do not add aliases.
+Use the Core [glossary](https://github.com/AlonaBot/AlonaBot/blob/main/CONTEXT.md) and [naming rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/naming.md). Keep generated protocol identifiers as defined; do not add aliases.
 
 ## Organize files by responsibility
 
-Follow [code structure and boundary validation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/code-structure.md): organize by responsibility and validate only at trust boundaries such as protocol, platform, and file inputs. Prefer the SDK, existing implementations, and the standard library. Propagate cancellation, preserve error chains with `%w`, and log at the handling boundary. Add no retry, fallback, or extra limit without contract or reproduction evidence.
+Follow [code structure and boundary validation](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/code-structure.md): organize by responsibility and validate only at trust boundaries such as protocol, platform, and file inputs. Prefer the SDK, existing implementations, and the standard library. Propagate cancellation, preserve error chains with `%w`, and log at the handling boundary. Add no retry, fallback, or extra limit without contract or reproduction evidence.
 
 ## Default logger and explicit dependencies
 
-Follow [logging and output](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/logging-output.md). Use the SDK-configured default `log/slog` without adding logger parameters, fields or context values. Use standalone English log messages that explain the operation, outcome, and reason for a failure or state change. Keep structured fields for filtering, and exclude message bodies, credentials and other protected data.
+Follow [logging and output](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/logging-output.md). Use the SDK-configured default `log/slog` without adding logger parameters, fields or context values. Use standalone English log messages that explain the operation, outcome, and reason for a failure or state change. Keep structured fields for filtering, and exclude message bodies, credentials and other protected data.
 
 ## Versioning and compatibility
 
-Follow the [compatibility rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/compatibility.md) for released public entry points and behavior. Update internal callers together without speculative compatibility layers. Record cross-component impact and upgrade requirements in the changelog.
+Follow the [compatibility rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/compatibility.md) for released public entry points and behavior. Update internal callers together without speculative compatibility layers. Record cross-component impact and upgrade requirements in the changelog.
 
 ## Program output uses English
 
@@ -35,12 +35,12 @@ Follow the [compatibility rules](https://github.com/AlonaBot/AlonaBot/blob/main/
 
 ## Comments
 
-Follow the [package documentation and comments rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/comments.md). Write code comments in Simplified Chinese. Document all named functions, including unexported functions, under the Core rules. When editing an existing file, update comments in the touched code without cleaning up the rest of the repository. Doc comments start with the identifier and explain behavior and relevant inputs, outputs and errors; avoid definitions such as “X is…” or openings such as `用于`. Use numbered step comments for complex stages, explain composite fields, and leave obvious fields and operations uncommented.
+Follow the [package documentation and comments rules](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/comments.md). Write code comments in Simplified Chinese. Document all named functions, including unexported functions, under the Core rules. When editing an existing file, update comments in the touched code without cleaning up the rest of the repository. Doc comments start with the identifier and explain behavior and relevant inputs, outputs and errors; avoid definitions such as “X is…” or openings such as `用于`. Use numbered step comments for complex stages, explain composite fields, and leave obvious fields and operations uncommented.
 
 ## Test submission rules
 
 - Commit integration tests in `integration/` that drive the real adapter through its public entry against the `telegramtest/` mock. Cover the main path and failures that must be checked across boundaries. Default to one main-path integration test per PR; explain additional tests.
-- Keep unit, boundary and temporary checks in ignored `*_local_test.go` files or `tmp/test/`. Record inputs, commands, platform and results in the PR. See Core’s [test standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/standards/tests.md).
+- Keep unit, boundary and temporary checks in ignored `*_local_test.go` files or `tmp/test/`. Record inputs, commands, platform and results in the PR. See Core’s [test standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/standards/tests.md).
 
 ## Repository differences
 
@@ -52,7 +52,7 @@ This repository is the Telegram Adapter; it talks to Core through the SDK. These
 - Tuning parameters, protocol and SDK APIs are defined by Core; use them without aliases or copied constants.
 - The public entry is `adapter.go` and the implementation lives in `internal/`; keep public import paths. `action/`, `event/`, `message/` and `perm/` hold the typed platform API, events, message segments and permissions; `telegramtest/` is the local Bot API mock.
 - Register supported standard formats, media sources, and text limits in `Registry()` in `internal/instance/telegram.go`. Keep combination-rule descriptions and examples in `internal/outbound/combinations.go`. Standard format schemas and examples come from the SDK. Album, caption, and text limits use the same constants as the behavior code; do not repeat the numbers in descriptions.
-- Commands are defined in [development](development.md).
+- Commands are defined in [development](../../development/en/README.md).
 
 ### Ownership and dependency boundaries
 
@@ -60,4 +60,4 @@ This repository is the Telegram Adapter; it talks to Core through the SDK. These
 
 ### Verification and tests
 
-Run the checks in the [development guide](development.md#verify-a-change). Use the simulator to verify receipt: when an update ID is usable but event decoding fails, deliver no event and acknowledge only the cursor using the existing flow.
+Run the checks in the [development guide](../../development/en/README.md#verify-a-change). Use the simulator to verify receipt: when an update ID is usable but event decoding fails, deliver no event and acknowledge only the cursor using the existing flow.

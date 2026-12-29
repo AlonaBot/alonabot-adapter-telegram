@@ -1,6 +1,6 @@
 # Development
 
-[简体中文](../../agent/zh-CN/development.md)
+[简体中文](../zh-CN/README.md)
 
 Run these commands from this repository root. Use the Go version declared in `go.mod` (managed with asdf locally); the SDK stays pinned there. Build the CLI with the same component toolchain:
 
@@ -86,7 +86,7 @@ For local cross-repository builds, keep a dedicated `go.work` under ignored `tmp
 - `action/`, `event/`, `message/`, and `perm/` hold public declarations. Actions and outbound rendering share `internal/telegramtext/`. These packages stay independent of the five layers.
 - `integration/` exercises the public entry against `telegramtest/`. Tests requiring private state live alongside the implementation. Production code never imports the mock.
 
-[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/agent/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
+[Core development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development/README.md) · [Component developer docs](https://alonabot.github.io/en/docs/tutorial/project)
 
 ## Inbound boundary
 

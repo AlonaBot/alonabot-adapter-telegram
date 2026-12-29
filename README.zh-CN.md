@@ -38,11 +38,11 @@ alonabot plugin install alonabot-adapter-telegram
 alonabot plugin install --source AlonaBot/alonabot-adapter-telegram --yes
 ```
 
-此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/agent/zh-CN/development.md)。
+此版本需要支持组件协议 3.0 的 Core。从源码开发时使用 [go.mod](go.mod) 锁定的 SDK，详见[开发指南](docs/development/zh-CN/README.md)。
 
 ## 独立运行
 
-用 `go run ./cmd/alonabot-adapter-telegram` 从源码运行一个 Telegram 账号。程序从工作目录读取 `bot.json`，打印收到的事件，并提供 HTTP 文本发送接口。见[独立运行配置与发送示例](docs/agent/zh-CN/development.md#独立运行适配器)。
+用 `go run ./cmd/alonabot-adapter-telegram` 从源码运行一个 Telegram 账号。程序从工作目录读取 `bot.json`，打印收到的事件，并提供 HTTP 文本发送接口。见[独立运行配置与发送示例](docs/development/zh-CN/README.md#独立运行适配器)。
 
 ## 配置
 
@@ -79,8 +79,8 @@ SDK 根据实例方法和格式策略推导能力。详见[消息格式声明](i
 
 ## 开发
 
-- [开发与检查](docs/agent/zh-CN/development.md)：工具链、源码导航与本地验证。
-- [贡献指南](CONTRIBUTING.zh-CN.md) · [打包与发布](docs/agent/zh-CN/releasing.md)。
+- [开发与检查](docs/development/zh-CN/README.md)：工具链、源码导航与本地验证。
+- [贡献指南](CONTRIBUTING.zh-CN.md) · [打包与发布](docs/development/zh-CN/releasing.md)。
 - [AlonaBot 文档站](https://alonabot.github.io/) · [Core 仓库](https://github.com/AlonaBot/AlonaBot) · [Core 文档](https://github.com/AlonaBot/AlonaBot/blob/main/docs/README.md)。
 
 License：[MIT](LICENSE)。
