@@ -54,6 +54,8 @@ func (s *Sender) SendPlan(_ context.Context, to string, chain msg.Chain) ([]adap
 		return nil, safe
 	}
 	operations := make([]adapter.SendOperation, len(plan.operations))
+	// SDK 按顺序执行本次计划，引用只在同一段连续媒体内共享。
+	var firstID int64
 	for index, operation := range plan.operations {
 		operations[index] = adapter.SendOperation{
 			SegmentIndexes: operation.segmentIndexes,
@@ -63,7 +65,12 @@ func (s *Sender) SendPlan(_ context.Context, to string, chain msg.Chain) ([]adap
 						return adapter.Rejected(), safe
 					}
 				}
-				return s.sendOperation(ctx, operation)
+				if !operation.continuation {
+					firstID = 0
+				} else if firstID != 0 {
+					operation.params["reply_parameters"] = map[string]any{"message_id": firstID}
+				}
+				return s.sendOperation(ctx, operation, &firstID)
 			},
 		}
 	}
@@ -71,7 +78,7 @@ func (s *Sender) SendPlan(_ context.Context, to string, chain msg.Chain) ([]adap
 }
 
 // sendOperation 执行一次 Bot API 发送，保留相册消息和可用 ID。
-func (s *Sender) sendOperation(ctx context.Context, operation sendOperation) (*msg.SendResult, *errcode.Error) {
+func (s *Sender) sendOperation(ctx context.Context, operation sendOperation, firstID *int64) (*msg.SendResult, *errcode.Error) {
 	// 1. 调用平台；上传只读取当前操作使用的媒体。
 	for _, video := range operation.videos {
 		if err := s.describeVideo(ctx, video); err != nil {
@@ -105,6 +112,9 @@ func (s *Sender) sendOperation(ctx context.Context, operation sendOperation) (*m
 	}
 
 	// 2. 零 ID 代表已接收但无法引用；记录相册中可确认的部分。
+	if !operation.continuation && operation.method == "sendMediaGroup" && len(messages) > 0 && messages[0].ID != nil {
+		*firstID = *messages[0].ID
+	}
 	part := msg.PartResult{Status: msg.PartAccepted}
 	complete, accepted := len(messages) > 0, false
 	for _, returned := range messages {
