@@ -59,7 +59,7 @@ end
 alonabot check .
 ```
 
-Edit the declarations directly. The root package embeds `plugin.yaml`, `adapter_config_schema.json`, and `assets/` and supplies them through `component.FromFS`. Use the matching CLI for `alonabot build .` or `alonabot pack .`. The CLI injects the authoritative project resources and generates the Core-managed entry point.
+The matching AlonaBot CLI collects the manifest, configuration schemas, translations and assets at build time. Plain `go build` does not inject project resources.
 
 For documentation and GitHub metadata, check the changed links, YAML and scripts, plus `git diff --check`. In CI, Repository compares the event base SHA with HEAD; docs-only changes skip Go checks. Record actual commands, platform, failures, and unrun checks in the PR.
 
