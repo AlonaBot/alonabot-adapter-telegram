@@ -59,7 +59,7 @@ end
 alonabot check .
 ```
 
-直接维护本仓的声明。根包嵌入 `plugin.yaml`、`adapter_config_schema.json`、`assets/`，通过 `component.FromFS` 提供给 SDK。用配套 CLI 执行 `alonabot build .` 或 `alonabot pack .` 时，CLI 注入的工程资源优先，并由 CLI 生成供 Core 管理的启动入口。
+配套 AlonaBot CLI 在构建时自动收集清单、配置 Schema、翻译和静态资源。直接使用 `go build` 时，Go 工具链不会注入工程资源。
 
 文档和 GitHub 元数据检查改动链接、YAML、脚本及 `git diff --check`。CI 的 Repository 比较事件 base SHA 与 HEAD；纯文档改动跳过 Go 检查。PR 记录实际命令、平台、失败与未运行项。
 

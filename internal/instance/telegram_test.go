@@ -11,7 +11,6 @@ import (
 
 	platform "github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/alonabot-adapter-telegram/action"
 	"github.com/AlonaBot/alonabot-adapter-telegram/telegramtest"
@@ -98,7 +97,7 @@ func TestRoundRebuild(t *testing.T) {
 	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	var clock atomic.Int64
 	clock.Store(old.UnixMilli())
-	a := New(component.Metadata{})
+	a := New()
 	a.now = func() time.Time { return time.UnixMilli(clock.Load()) }
 	core := &recordingCore{saved: make(chan struct{}, 16)}
 	core.onSave = func(c cursor) {
@@ -134,7 +133,7 @@ func TestRoundRebuild(t *testing.T) {
 // startCompletion 启动真实实例并登记停止清理，供 Bot API 主路径验收共用。
 func startCompletion(t *testing.T, server *telegramtest.Server, core adapter.Core) *instance {
 	t.Helper()
-	running, err := New(component.Metadata{}).Start(adapter.NewContext(t.Context(), startRequest(t, server), core))
+	running, err := New().Start(adapter.NewContext(t.Context(), startRequest(t, server), core))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +146,7 @@ type dispatchAction func(to, name string, version uint32, params any) (json.RawM
 // bindTestActions 将冻结注册表的动作分发绑定到已启动的 Telegram 实例。
 func bindTestActions(t *testing.T, running *instance) dispatchAction {
 	t.Helper()
-	binding := adapter.Bind(New(component.Metadata{}))
+	binding := adapter.Bind(New())
 	if _, err := binding.Freeze(); err != nil {
 		t.Fatal(err)
 	}

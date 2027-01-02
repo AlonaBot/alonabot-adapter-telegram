@@ -16,7 +16,6 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	menuapi "github.com/AlonaBot/AlonaBot/sdk/command/menu"
-	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	msg "github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
@@ -40,15 +39,14 @@ const (
 var allowedUpdates = []string{protocol.UpdateMessage, protocol.UpdateEditedMessage, protocol.UpdateChannelPost, protocol.UpdateEditedChannelPost, protocol.UpdateCallbackQuery, protocol.UpdateMyChatMember, protocol.UpdateChatMember, protocol.UpdateMessageReaction}
 
 type telegramAdapter struct {
-	metadata  component.Metadata
 	mu        sync.Mutex // 保护 starting/active 实例槽；网络请求期间不持锁。
 	instances map[string]*instance
 	now       func() time.Time
 }
 
-// New 创建带有组件元数据的 Telegram Adapter；账号身份在实例 Start 时通过 getMe 验证。
-func New(metadata component.Metadata) *telegramAdapter {
-	return &telegramAdapter{metadata: metadata, instances: make(map[string]*instance), now: time.Now}
+// New 创建独立的 Telegram Adapter；账号身份在实例 Start 时通过 getMe 验证。
+func New() *telegramAdapter {
+	return &telegramAdapter{instances: make(map[string]*instance), now: time.Now}
 }
 
 // Registry 以实例方法集声明标准格式，绑定动作、事件、权限与只读组合检查。
@@ -59,7 +57,7 @@ func (a *telegramAdapter) Registry() *adapter.Registry[*instance] {
 	media := adapter.FormatPolicy{Sources: []msg.MediaSourceName{
 		msg.SourceHTTPSURL, msg.SourceMediaRef, msg.SourceIncoming, msg.SourceInlineBase64,
 	}}
-	r := adapter.NewRegistry[*instance](AdapterID, a.metadata).
+	r := adapter.NewRegistry[*instance](AdapterID).
 		WithCombinations(outbound.CombinationRules()...).
 		WithCheck((*instance).CheckMessage).
 		Actions(actionBindings()...).

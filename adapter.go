@@ -5,15 +5,9 @@
 package telegram
 
 import (
-	"embed"
-
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/alonabot-adapter-telegram/internal/instance"
 )
-
-//go:embed plugin.yaml adapter_config_schema.json assets
-var projectFiles embed.FS
 
 // AdapterID 标识平台名称。
 const AdapterID = instance.AdapterID
@@ -26,7 +20,7 @@ type entrypoint struct {
 	adapter.Adapter[*Instance]
 }
 
-// New 创建独立的适配器，并绑定组件资源。
+// New 创建独立的适配器。
 func New() adapter.Adapter[*Instance] {
-	return &entrypoint{Adapter: instance.New(component.FromFS(projectFiles))}
+	return &entrypoint{Adapter: instance.New()}
 }

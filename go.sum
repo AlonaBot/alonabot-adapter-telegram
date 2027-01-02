@@ -1,5 +1,5 @@
-github.com/AlonaBot/AlonaBot v0.8.0 h1:X2ymZTANFLNBCXv97g4i3ZkOBayDRLm3hehaCdD8sQU=
-github.com/AlonaBot/AlonaBot v0.8.0/go.mod h1:1u2NyB8Xe9gftxrrCR/eySksLGg43SWKO/Lc8q5L9Lo=
+github.com/AlonaBot/AlonaBot v0.8.1-0.20261231005010-5243d1d01d15 h1:2EqRiF2oNQt+zVt4t7AjCK9Kks35Cd0FvrzyK4hZcMw=
+github.com/AlonaBot/AlonaBot v0.8.1-0.20261231005010-5243d1d01d15/go.mod h1:1u2NyB8Xe9gftxrrCR/eySksLGg43SWKO/Lc8q5L9Lo=
 github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
